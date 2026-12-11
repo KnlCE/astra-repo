@@ -651,17 +651,11 @@ namespace AstraRepo
             {
                 way.Clear();
                 // Near: she keeps up beside you, walking when it moves away (more than half a metre, and
-                // then until she is within 0.25 m), facing the way she walks; standing, she turns to it.
-                // Facing it while she went sideways, her walk ran at it (live check 2026-12-11).
+                // then until she stands there), by her gait, facing the way she walks; standing, she turns
+                // to it. Facing it while she went sideways, her walk ran at it (live check 2026-12-11).
                 if (off > 0.5f) walking = true;
-                else if (off < 0.25f) walking = false;
-                if (walking)
-                {
-                    var dir = FlatDir(smoothSpot - her.Position);
-                    float step = Mathf.Min(off, Mathf.Clamp(off * 2.5f, 1f, WalkPace) * f.DeltaTime);
-                    Walker.Place(f, her.Position + dir * step, dir, 8f);
-                }
-                else Walker.Place(f, her.Position, FlatDir(at - her.Position), 4f);
+                if (walking && Walker.StepTo(f, smoothSpot, WalkPace, 8f)) walking = false;
+                if (!walking) Walker.Place(f, her.Position, FlatDir(at - her.Position), 4f);
             }
             var facing = FlatDir(at - her.Position);
             hand = her.Position + Vector3.up * 1.0f + facing * 0.3f + Vector3.Cross(Vector3.up, facing) * 0.18f;

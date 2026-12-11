@@ -56,6 +56,9 @@ namespace AstraRepo
             var orders = new Orders();
             work = new Work();
             astra.UseBrain(new RepoBrain(orders, work, HeightShare));
+            // The way across the level: the foundation's follower walks round walls and through doors on
+            // the game's NavMesh (she pressed into every door frame, live check 2026-12-11).
+            astra.UsePathHint(PathHints.NavMesh);
             astra.OnFrame(f =>
             {
                 var pc = RepoPlayer.Local;
