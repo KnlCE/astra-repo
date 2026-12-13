@@ -98,14 +98,16 @@ namespace AstraRepo
         string fogWhere = "menu";
         bool fogOn;
         FogMode fogMode;
-        Color fogColour;
-        float fogStart, fogEnd, fogDensity;
+        float fogStart, fogEnd, fogDensity, fogLuminance, nextFogLine;
 
         /// <summary>
         /// The scene's fog, one line when the player arrives in a level, the shop or the truck, and again
-        /// whenever it changes there: the foundation hands <c>RenderSettings</c>' fog colour to her light as
-        /// it is, and a light colour turns her grey in the fog. Its own "her light here" line gives the mode,
-        /// not the colour.
+        /// when it changes there: the foundation hands <c>RenderSettings</c>' fog colour to her light as it
+        /// is, and a light colour turns her grey in the fog. Its own "her light here" line gives the mode,
+        /// not the colour. R.E.P.O. moves its fog all the time (its end eases from 15 m to 10 m and its
+        /// colour darkens as you walk, live check 2026-12-13: a line a frame), so a change is told when
+        /// it is a real one: fog on or off and a new mode at once, an extent moved by a metre or a density
+        /// or a brightness by a fifth at most every 5 s.
         /// </summary>
         void ReportFog()
         {
@@ -115,17 +117,32 @@ namespace AstraRepo
             if (where == "menu") return;
             bool on = RenderSettings.fog;
             FogMode mode = RenderSettings.fogMode;
-            Color colour = RenderSettings.fogColor;
-            float start = RenderSettings.fogStartDistance, end = RenderSettings.fogEndDistance, density = RenderSettings.fogDensity;
-            if (!arrived && on == fogOn && mode == fogMode && colour == fogColour && start == fogStart && end == fogEnd && density == fogDensity)
-                return;
-            fogOn = on; fogMode = mode; fogColour = colour; fogStart = start; fogEnd = end; fogDensity = density;
+            if (!arrived && on == fogOn && (!on || mode == fogMode))
+            {
+                if (!on || UnityEngine.Time.unscaledTime < nextFogLine) return;
+                bool moved = mode == FogMode.Linear
+                    ? Mathf.Abs(RenderSettings.fogStartDistance - fogStart) >= 1f || Mathf.Abs(RenderSettings.fogEndDistance - fogEnd) >= 1f
+                    : Fifth(RenderSettings.fogDensity, fogDensity);
+                if (!moved && !Fifth(Luminance(RenderSettings.fogColor.linear), fogLuminance)) return;
+            }
+            fogOn = on;
+            fogMode = mode;
+            nextFogLine = UnityEngine.Time.unscaledTime + 5f;
             if (!on) { Logger.LogInfo($"fog in the {where}: none"); return; }
-            Color lin = colour.linear;
-            string extent = mode == FogMode.Linear ? $"{start:0.#}..{end:0.#} m" : $"density {density:0.####}";
+            Color colour = RenderSettings.fogColor, lin = colour.linear;
+            fogStart = RenderSettings.fogStartDistance;
+            fogEnd = RenderSettings.fogEndDistance;
+            fogDensity = RenderSettings.fogDensity;
+            fogLuminance = Luminance(lin);
+            string extent = mode == FogMode.Linear ? $"{fogStart:0.#}..{fogEnd:0.#} m" : $"density {fogDensity:0.####}";
             Logger.LogInfo($"fog in the {where}: {mode} {extent}, colour {colour.r:0.000} {colour.g:0.000} {colour.b:0.000} " +
-                           $"(linear {lin.r:0.0000} {lin.g:0.0000} {lin.b:0.0000}, luminance {0.2126f * lin.r + 0.7152f * lin.g + 0.0722f * lin.b:0.0000})");
+                           $"(linear {lin.r:0.0000} {lin.g:0.0000} {lin.b:0.0000}, luminance {fogLuminance:0.0000})");
         }
+
+        static float Luminance(Color lin) => 0.2126f * lin.r + 0.7152f * lin.g + 0.0722f * lin.b;
+
+        /// <summary>Whether <paramref name="now"/> is a fifth or more away from <paramref name="then"/>.</summary>
+        static bool Fifth(float now, float then) => Mathf.Abs(now - then) > 0.2f * Mathf.Max(Mathf.Abs(then), 1e-4f);
 
         void FixedUpdate() => work?.Fixed(UnityEngine.Time.fixedDeltaTime);
 
