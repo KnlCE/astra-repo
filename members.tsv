@@ -92,3 +92,13 @@ PhysGrabHinge               dead                                instance  Boolea
 PhysGrabHinge               broken                              instance  Boolean
 PhysGrabObject              isEnemy                             instance  Boolean
 PhysGrabObject              isPlayer                            instance  Boolean
+
+# The truck a level starts and ends in (Truck)
+PlayerAvatar                RoomVolumeCheck                     instance  RoomVolumeCheck
+RoomVolumeCheck             inTruck                             instance  Boolean
+RoomVolumeCheck             CurrentRooms                        instance  object
+RoomVolume                  Truck                               instance  Boolean
+LevelGenerator              -                                   type      -
+LevelGenerator              Instance                            static    LevelGenerator
+LevelGenerator              LevelPathTruck                      instance  LevelPoint
+LevelPoint                  Room                                instance  RoomVolume
