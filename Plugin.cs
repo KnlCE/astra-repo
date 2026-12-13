@@ -53,8 +53,8 @@ namespace AstraRepo
             if (navOnly >= 0) astra.Defaults.GroundMask = Physics.DefaultRaycastLayers & ~(1 << navOnly);
             // How dim she gets in the dark: R.E.P.O.'s levels are near black (no sun, ambient 0.01-0.02), and
             // the engine's default floor, 0.20 of her albedo, left her bright where the scene around her was
-            // black (live check 2026-12-13).
-            astra.UseLook(floor: 0.03f);
+            // black (live check 2026-12-13). 0.05 is the lowest floor the engine accepts.
+            astra.UseLook(floor: 0.05f);
             astra.UseCamera(() => MainCamera.Get(CameraUtilsType.Static<object>("Instance")));
             astra.UsePlayer(_ => RepoPlayer.Locate());
             var orders = new Orders();
