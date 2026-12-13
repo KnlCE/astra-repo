@@ -51,6 +51,10 @@ namespace AstraRepo
             // you, live check 2026-12-12).
             int navOnly = LayerMask.NameToLayer("NavmeshOnly");
             if (navOnly >= 0) astra.Defaults.GroundMask = Physics.DefaultRaycastLayers & ~(1 << navOnly);
+            // How dim she gets in the dark: R.E.P.O.'s levels are near black (no sun, ambient 0.01-0.02), and
+            // the engine's default floor, 0.20 of her albedo, left her bright where the scene around her was
+            // black (live check 2026-12-13).
+            astra.UseLook(floor: 0.03f);
             astra.UseCamera(() => MainCamera.Get(CameraUtilsType.Static<object>("Instance")));
             astra.UsePlayer(_ => RepoPlayer.Locate());
             var orders = new Orders();
@@ -80,6 +84,7 @@ namespace AstraRepo
 
         void Update()
         {
+            ReportFog();
             // Every lookup once, after the game has loaded its types: a name this build lacks is reported.
             if (probed || !RepoWorld.InLevel) return;
             probed = true;
@@ -88,6 +93,38 @@ namespace AstraRepo
             Carts.Probe();
             foreach (var m in GameType.Missing) Logger.LogWarning($"missing in this R.E.P.O.: {m}");
             foreach (var m in Repo.MissingMethods) Logger.LogWarning($"missing in this R.E.P.O.: {m}");
+        }
+
+        string fogWhere = "menu";
+        bool fogOn;
+        FogMode fogMode;
+        Color fogColour;
+        float fogStart, fogEnd, fogDensity;
+
+        /// <summary>
+        /// The scene's fog, one line when the player arrives in a level, the shop or the truck, and again
+        /// whenever it changes there: the foundation hands <c>RenderSettings</c>' fog colour to her light as
+        /// it is, and a light colour turns her grey in the fog. Its own "her light here" line gives the mode,
+        /// not the colour.
+        /// </summary>
+        void ReportFog()
+        {
+            string where = RepoWorld.Where;
+            bool arrived = where != fogWhere;
+            fogWhere = where;
+            if (where == "menu") return;
+            bool on = RenderSettings.fog;
+            FogMode mode = RenderSettings.fogMode;
+            Color colour = RenderSettings.fogColor;
+            float start = RenderSettings.fogStartDistance, end = RenderSettings.fogEndDistance, density = RenderSettings.fogDensity;
+            if (!arrived && on == fogOn && mode == fogMode && colour == fogColour && start == fogStart && end == fogEnd && density == fogDensity)
+                return;
+            fogOn = on; fogMode = mode; fogColour = colour; fogStart = start; fogEnd = end; fogDensity = density;
+            if (!on) { Logger.LogInfo($"fog in the {where}: none"); return; }
+            Color lin = colour.linear;
+            string extent = mode == FogMode.Linear ? $"{start:0.#}..{end:0.#} m" : $"density {density:0.####}";
+            Logger.LogInfo($"fog in the {where}: {mode} {extent}, colour {colour.r:0.000} {colour.g:0.000} {colour.b:0.000} " +
+                           $"(linear {lin.r:0.0000} {lin.g:0.0000} {lin.b:0.0000}, luminance {0.2126f * lin.r + 0.7152f * lin.g + 0.0722f * lin.b:0.0000})");
         }
 
         void FixedUpdate() => work?.Fixed(UnityEngine.Time.fixedDeltaTime);
