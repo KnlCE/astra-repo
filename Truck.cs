@@ -59,6 +59,9 @@ namespace AstraRepo
         bool walking;
         Gait gait;
         float straightWalked;
+        // Her walk in began outside the truck's room: only such a walk is a way IN worth its line (where
+        // its floor carries the level's mesh, a step after you inside it is planned the same way).
+        bool fromOutside;
         Vector3 lastHer;
         int lastFrame = -10;
         float lastSpeed;
@@ -117,7 +120,7 @@ namespace AstraRepo
             float near = walking ? StopShort + 0.3f : NearYou;
             if (apart < near && (herIn || apart < StopShort + 0.4f))
             {
-                if (going == Going.In)
+                if (going == Going.In && fromOutside)
                     Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({entrySource}), {straightWalked:0.0} m straight");
                 Idle();
                 cantFor = 0;
@@ -146,7 +149,7 @@ namespace AstraRepo
             // At the end of her way (you moved under a metre since): she stands by you there.
             if (there)
             {
-                if (going == Going.In)
+                if (going == Going.In && fromOutside)
                     Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({entrySource}), {straightWalked:0.0} m straight");
                 Idle();
                 beside = true;
@@ -217,7 +220,11 @@ namespace AstraRepo
             o.Snap = 2f;
             o.MaxLength = 120f;
             if (!NavPath.Find(her, at, corners, o)) return Drop(out why, $"no way on the mesh to the truck's door at {at}");
-            if (going != Going.In) Begin(Going.In);
+            if (going != Going.In)
+            {
+                Begin(Going.In);
+                fromOutside = volume.Count > 0 && !InVolume(her);
+            }
             else BeginKeep();
             way.AddRange(corners);
             if (Flat(way[way.Count - 1] - at) > 0.05f) way.Add(at);
