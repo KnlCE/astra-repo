@@ -21,7 +21,6 @@ namespace AstraRepo
         readonly Work work;
         readonly float heightShare;
         readonly Walker way = new Walker();
-        readonly Truck truck = new Truck();
         readonly System.Collections.Generic.List<Vector3> corners = new System.Collections.Generic.List<Vector3>();
         float nextWay;
         /// <summary>Walking back to you herself, within this of you, metres, she hands over to the stock
@@ -65,8 +64,6 @@ namespace AstraRepo
                 return;
             }
             var player = f.Player.Value;
-            // Her puff into the truck, once begun, ends whatever else she was asked.
-            if (truck.Puffing(f, player)) return;
             if (work.Active)
             {
                 work.Step(f, player);
@@ -80,14 +77,6 @@ namespace AstraRepo
             if (orders.Current == Orders.Mode.Stay)
             {
                 f.Hold(player.Feet);
-                return;
-            }
-            // You in the truck, or she on her way out of it: no way on the level's mesh leads in or out (Truck).
-            if (truck.Step(f, player, out bool beside))
-            {
-                catchingUp = false;
-                way.Clear();
-                if (orders.Current == Orders.Mode.Come && (beside || orders.ComeExpired)) orders.Arrived();
                 return;
             }
             if (orders.Current == Orders.Mode.Come)
