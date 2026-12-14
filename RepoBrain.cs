@@ -89,7 +89,7 @@ namespace AstraRepo
             // brings her, round walls and through doors on the path hint (Plugin: UsePathHint; before
             // foundation 0.11.0, this brain walked the paths itself whenever the way was not straight).
             // Where she stands by you: by your feet, or when you are up on a table or crates, the floor by
-            // you that you see (she once waited in the next room until he got down, live check 2026-12-11).
+            // you that you see (she once waited in the next room until you got down).
             var to = Job.StandFor(player.Feet);
             float apart = new Vector3(her.Position.x - to.x, 0, her.Position.z - to.z).magnitude;
             float farAt = Mathf.Min(FarAt, f.Follow.TeleportDistance * 0.6f);

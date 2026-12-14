@@ -5,7 +5,7 @@ namespace AstraRepo
 {
     /// <summary>
     /// Her grab beam: while she carries something, the game's own yellow beam runs from her hand to it, as
-    /// every player's does (asked for in a live check, 2026-12-11). Its look is the local player's beam, copied
+    /// every player's does. Its look is the local player's beam, copied
     /// once (<c>PhysGrabber.physGrabBeam</c>'s line: material, width, colours, layer); its shape is the
     /// game's (<c>PhysGrabBeam.DrawCurve</c>): a curve from the hand through the point the thing is pulled
     /// to, onto the thing, its texture scrolling at the game's speed. Only drawn: it touches nothing.

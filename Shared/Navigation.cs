@@ -188,10 +188,10 @@ namespace Astra.Repo.Shared
         {
             var her = f.Her;
             // A step up at most (stairs, a threshold), and down as far as it falls. From 1.2 m over her feet,
-            // every frame, she climbed a shelving unit board by board to its top, 8 m up (live check
-            // 2026-12-11, R.E.P.O.).
+            // every frame, she climbed a shelving unit board by board to its top, 8 m up
+            // (R.E.P.O.).
             // Never on a thing that moves (a body the physics moves): what she lifted from under her feet
-            // lifted her with it (live check 2026-12-11). There, the level's mesh floor, if any.
+            // lifted her with it. There, the level's mesh floor, if any.
             if (f.GroundBelow(p + Vector3.up * MaxStepUp, MaxStepUp + 2f, out var hit))
             {
                 if (hit.rigidbody == null || hit.rigidbody.isKinematic) p = hit.point;

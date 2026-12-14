@@ -28,7 +28,7 @@ namespace Astra.Repo.Shared
             public float SpinDamping;
             /// <summary>How firmly a long thing is turned to lie level, its long axis flat (per second
             /// squared, per radian off); 0: it hangs as it hangs. A long thing set down on one end tips over
-            /// and falls the rest of the way (live check 2026-12-11: a guitar).</summary>
+            /// and falls the rest of the way (R.E.P.O.: a guitar).</summary>
             public float Level;
 
             public static Settings Gentle => new Settings { MaxSpeed = 1.6f, MaxAccel = 2.5f, Reach = 2.5f, SpinDamping = 4f, Level = 10f };

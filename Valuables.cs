@@ -7,7 +7,7 @@ namespace AstraRepo
     /// <summary>
     /// The valuables of the level as Astra knows them. She knows only what a player of the level has
     /// found (the game's own <c>discovered</c>: what shows on the map) and what she has seen herself: a
-    /// valuable in her line of sight within <see cref="SightRange"/> (the owner's decision, 2026-12-11: no
+    /// valuable in her line of sight within <see cref="SightRange"/> (by design: no
     /// x-ray). Read-only, by NAME (<see cref="Repo"/>).
     /// </summary>
     static class Valuables

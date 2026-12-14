@@ -48,7 +48,7 @@ namespace AstraRepo
             astra.Defaults.TeleportDistance = 20f;
             // What she bumps into: everything a ray meets, but the level's NavmeshOnly boxes, which only
             // shape the navigation mesh and stop nobody (she was held up by 'NavMesh Box (1)' on her way to
-            // you, live check 2026-12-12).
+            // you).
             int navOnly = LayerMask.NameToLayer("NavmeshOnly");
             if (navOnly >= 0) astra.Defaults.GroundMask = Physics.DefaultRaycastLayers & ~(1 << navOnly);
             // How dim she gets in the dark: R.E.P.O.'s levels are near black (no sun, ambient 0.01-0.02), and
