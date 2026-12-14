@@ -8,7 +8,7 @@ tools/schemalite.py):
   - astra-gi.toml passes manifest.schema.json (event words, tool names, the required result schema…);
   - every schema [integration.link] names exists and passes the restricted data-schema profile, and the
     context, every tool's result and every event's data the AI profile too, every trigger's data the
-    trigger profile (link-v1.md section 6);
+    trigger profile (link-v1.md section 6), and every schema file within the 4096 bytes gi-probe allows;
   - the skill file is within 16 KiB and starts with its frontmatter (without it the daemon drops the
     whole table), and there are at most 16 tools (24 with a game tool);
   - every name the plugin can hand the AI (sizes, fragility, directions, where, her work, goals, how her
@@ -211,6 +211,13 @@ check(set(ends) - {"none"} <= prop("events/work_ended.json", "reason"), "Work.En
 
 goals = set(re.findall(r'Set\("goal", "([a-z_]+)"\)', link_src))
 check(bool(goals) and goals <= prop("events/goal_reached.json", "goal"), "RepoLink's goals are goal_reached's names")
+
+# gi-probe (the catalogue's check) refuses a Link schema file over 4096 bytes: link-invalid, too-large.
+for dirpath, _, names in os.walk(os.path.join(ROOT, "astra")):
+    for name in sorted(n for n in names if n.endswith(".json")):
+        path = os.path.join(dirpath, name)
+        size = os.path.getsize(path)
+        check(size <= 4096, f"{os.path.relpath(path, ROOT).replace(os.sep, '/')} is within gi-probe's 4096 bytes ({size})")
 
 print(f"\n{len(failures)} failed" if failures else "\nall passed")
 sys.exit(1 if failures else 0)
