@@ -4,7 +4,7 @@ id = "astra.repo"
 kind = "game-integration"
 version = "0.3.1"
 name = "Astra for R.E.P.O."
-requires = [{ id = "astra.unity-foundation", range = ">=0.3, <1" }]
+requires = [{ id = "astra.unity-foundation", range = ">=0.11.0, <1" }]
 
 [target]
 game = { steam_appid = 3241660, product = "R.E.P.O." }
