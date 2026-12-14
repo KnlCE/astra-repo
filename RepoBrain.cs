@@ -85,7 +85,7 @@ namespace AstraRepo
                 return;
             }
             // Far from you (after a job, left by a cart): she walks back along the level's paths, rather
-            // than be put near you in her puff (live check 2026-12-11). Nearer, the foundation's follower
+            // than be put near you in her puff. Nearer, the foundation's follower
             // brings her, round walls and through doors on the path hint (Plugin: UsePathHint; before
             // foundation 0.11.0, this brain walked the paths itself whenever the way was not straight).
             // Where she stands by you: by your feet, or when you are up on a table or crates, the floor by

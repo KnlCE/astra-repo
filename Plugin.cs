@@ -53,7 +53,7 @@ namespace AstraRepo
             if (navOnly >= 0) astra.Defaults.GroundMask = Physics.DefaultRaycastLayers & ~(1 << navOnly);
             // How dim she gets in the dark: R.E.P.O.'s levels are near black (no sun, ambient 0.01-0.02), and
             // the engine's default floor, 0.20 of her albedo, left her bright where the scene around her was
-            // black (live check 2026-12-13). 0.05 is the lowest floor the engine accepts.
+            // black. 0.05 is the lowest floor the engine accepts.
             astra.UseLook(floor: 0.05f);
             astra.UseCamera(() => MainCamera.Get(CameraUtilsType.Static<object>("Instance")));
             astra.UsePlayer(_ => RepoPlayer.Locate());
@@ -61,7 +61,7 @@ namespace AstraRepo
             work = new Work();
             astra.UseBrain(new RepoBrain(orders, work, HeightShare));
             // The way across the level: the foundation's follower walks round walls and through doors on
-            // the game's NavMesh (she pressed into every door frame, live check 2026-12-11).
+            // the game's NavMesh (going straight, she pressed into every door frame).
             astra.UsePathHint(PathHints.NavMesh);
             astra.OnFrame(f =>
             {
@@ -105,7 +105,7 @@ namespace AstraRepo
         /// when it changes there: the foundation hands <c>RenderSettings</c>' fog colour to her light as it
         /// is, and a light colour turns her grey in the fog. Its own "her light here" line gives the mode,
         /// not the colour. R.E.P.O. moves its fog all the time (its end eases from 15 m to 10 m and its
-        /// colour darkens as you walk, live check 2026-12-13: a line a frame), so a change is told when
+        /// colour darkens as you walk: a line a frame), so a change is told when
         /// it is a real one: fog on or off and a new mode at once, an extent moved by a metre or a density
         /// or a brightness by a fifth at most every 5 s.
         /// </summary>

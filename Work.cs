@@ -652,7 +652,7 @@ namespace AstraRepo
                 way.Clear();
                 // Near: she keeps up beside you, walking when it moves away (more than half a metre, and
                 // then until she stands there), by her gait, facing the way she walks; standing, she turns
-                // to it. Facing it while she went sideways, her walk ran at it (live check 2026-12-11).
+                // to it. Facing it while she went sideways, her walk ran at it.
                 if (off > 0.5f) walking = true;
                 if (walking && Walker.StepTo(f, smoothSpot, WalkPace, 8f)) walking = false;
                 if (!walking) Walker.Place(f, her.Position, FlatDir(at - her.Position), 4f);
