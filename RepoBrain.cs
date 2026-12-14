@@ -23,12 +23,12 @@ namespace AstraRepo
         readonly Walker way = new Walker();
         readonly System.Collections.Generic.List<Vector3> corners = new System.Collections.Generic.List<Vector3>();
         float nextWay;
-        /// <summary>Farther than this from you she walks the level's paths to you, metres: nearer, the stock follower,
-        /// which brings her to you at once when she is stuck (live check 2026-12-11: stuck behind the cart, she
-        /// appeared beside him).</summary>
+        /// <summary>Walking back to you herself, within this of you, metres, she hands over to the stock
+        /// follower, which brings her the rest of the way.</summary>
         const float CatchUpAt = 3.5f;
-        bool catchingUp, straight = true;
-        float nextStraight;
+        /// <summary>Farther than this (or 0.6 of the follower's teleport distance) she walks back herself.</summary>
+        const float FarAt = 8f;
+        bool catchingUp;
 
         public RepoBrain(Orders orders, Work work, float heightShare)
         {
@@ -84,24 +84,17 @@ namespace AstraRepo
                 if (orders.ComeExpired || WalkUp(f, player)) orders.Arrived();
                 return;
             }
-            // Far from you (after a job, left by a cart): along the level's paths, as for "come". The
-            // stock follower goes straight at you and stops at whatever stands between (live check
-            // 2026-12-11: she stayed by the cart after "stop", then walked into a chair).
-            // Also when the way to you is not straight (a door, a corner): the follower walked into the
-            // door's frame and the bumps along the walls until it brought her to you at once (live check
-            // 2026-12-11, the new gait: stuck at nearly every door, pressed into the doorway). Back to the
-            // follower once she is near and the way is straight again.
+            // Far from you (after a job, left by a cart): she walks back along the level's paths, rather
+            // than be put near you in her puff. Nearer, the foundation's follower
+            // brings her, round walls and through doors on the path hint (Plugin: UsePathHint; before
+            // foundation 0.11.0, this brain walked the paths itself whenever the way was not straight).
             // Where she stands by you: by your feet, or when you are up on a table or crates, the floor by
-            // you that you see (she once waited in the next room until he got down, live check 2026-12-11).
+            // you that you see (she once waited in the next room until you got down).
             var to = Job.StandFor(player.Feet);
             float apart = new Vector3(her.Position.x - to.x, 0, her.Position.z - to.z).magnitude;
-            if (Time.time >= nextStraight)
-            {
-                nextStraight = Time.time + 0.2f;
-                straight = NavPath.Straight(her.Position, to, 1.5f);
-            }
-            if (catchingUp && apart < CatchUpAt - 1f && straight) catchingUp = false;
-            if (catchingUp || apart > CatchUpAt || (!straight && apart > ArriveDistance))
+            float farAt = Mathf.Min(FarAt, f.Follow.TeleportDistance * 0.6f);
+            if (catchingUp && apart < CatchUpAt) catchingUp = false;
+            if (catchingUp || apart > farAt)
             {
                 catchingUp = !WalkUp(f, player);
                 return;

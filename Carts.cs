@@ -86,8 +86,8 @@ namespace AstraRepo
         static readonly System.Collections.Generic.HashSet<int> logged = new System.Collections.Generic.HashSet<int>();
 
         /// <summary>The same box with its y up: the cart's "In Cart" box lies on its side (its own y runs
-        /// along the cart, its z up), and set by its own axes everything went to the handle's end (live check
-        /// 2026-12-11). Its longer level axis is z.</summary>
+        /// along the cart, its z up), and set by its own axes everything went to the handle's end.
+        /// Its longer level axis is z.</summary>
         static void Upright(Quaternion raw, Vector3 rawSize, out Quaternion rotation, out Vector3 size)
         {
             var axes = new[] { raw * Vector3.right, raw * Vector3.up, raw * Vector3.forward };
@@ -115,7 +115,7 @@ namespace AstraRepo
             }
             // As the game counts loot in it: a box at the transform with its scale for size
             // (PhysGrabCart's Physics.OverlapBox(inCart.position, inCart.localScale / 2, inCart.rotation)), not
-            // the collider's centre and size: by those, things went onto the handle (live check 2026-12-11).
+            // the collider's centre and size: by those, things went onto the handle.
             centre = box.position;
             var s = box.lossyScale;
             Upright(box.rotation, new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z)), out rotation, out size);
@@ -131,7 +131,7 @@ namespace AstraRepo
         }
 
         /// <summary>Whether the whole of the box loot lies in is inside the extraction point's zone (its four
-        /// bottom corners, 15 cm in): only then does the zone count all of it (live check 2026-12-11: a cart
+        /// bottom corners, 15 cm in): only then does the zone count all of it (R.E.P.O.: a cart
         /// half in the zone).</summary>
         public static bool WhollyInZone(Component cart, Component point)
         {
