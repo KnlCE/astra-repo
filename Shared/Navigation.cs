@@ -29,6 +29,10 @@ namespace Astra.Repo.Shared
         Vector3 aheadFrom;
         float roundIn;
         int roundAt = -1;
+        int roundSaid;
+
+        /// <summary>Where a walk says it goes round a body (one line a body a walk); null: says nothing.</summary>
+        public static System.Action<string> Note;
 
         /// <summary>A corner on the way is passed within this, metres: her gait turns in an arc and
         /// need not touch it.</summary>
@@ -72,6 +76,7 @@ namespace Astra.Repo.Shared
             ahead.Clear();
             roundIn = 0;
             roundAt = -1;
+            roundSaid = 0;
         }
 
         /// <summary>What is left of the path from <paramref name="at"/>, metres.</summary>
@@ -202,7 +207,14 @@ namespace Astra.Repo.Shared
             roundIn = BodyRound.CheckEvery;
             roundAt = corner;
             aheadFrom = at;
-            if (!round.Way(f, at, c, ahead)) ahead.Clear();
+            bool found = round.Way(f, at, c, ahead);
+            if (!found) ahead.Clear();
+            if (Note == null || round.Body == null) return;
+            int said = round.Body.GetInstanceID() * 2 + (found ? 1 : 0);
+            if (said == roundSaid) return;
+            roundSaid = said;
+            Note(found ? $"walk: round '{round.Body.name}' that moves on her way, {ahead.Count} corner(s) by her {(round.Side > 0 ? "left" : "right")}"
+                : $"walk: no free way round '{round.Body.name}' that moves on her way; straight on");
         }
 
         /// <summary>The first corner of the way round is behind her: within <see cref="PassWithin"/>, or gone
