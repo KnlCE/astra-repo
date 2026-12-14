@@ -31,7 +31,8 @@ namespace Astra.Repo.Shared
         int roundAt = -1;
         int roundSaid;
 
-        /// <summary>Where a walk says it goes round a body (one line a body a walk); null: says nothing.</summary>
+        /// <summary>Where a walk says what it did about a body on its way (round it, no way round it free, or at
+        /// it already), one line a body a walk; null: says nothing.</summary>
         public static System.Action<string> Note;
 
         /// <summary>A corner on the way is passed within this, metres: her gait turns in an arc and
@@ -210,11 +211,16 @@ namespace Astra.Repo.Shared
             bool found = round.Way(f, at, c, ahead);
             if (!found) ahead.Clear();
             if (Note == null || round.Body == null) return;
-            int said = round.Body.GetInstanceID() * 2 + (found ? 1 : 0);
+            // Found, no way free, or neither: she is at the body already (a step aside is what helps there), or
+            // the leg passes it after all.
+            int kind = found ? 1 : round.NoWay ? 2 : 3;
+            int said = round.Body.GetInstanceID() * 4 + kind;
             if (said == roundSaid) return;
             roundSaid = said;
-            Note(found ? $"walk: round '{round.Body.name}' that moves on her way, {ahead.Count} corner(s) by her {(round.Side > 0 ? "left" : "right")}"
-                : $"walk: no free way round '{round.Body.name}' that moves on her way; straight on");
+            string name = round.Body.name;
+            Note(kind == 1 ? $"walk: round '{name}' that moves on her way, {ahead.Count} corner(s) by her {(round.Side > 0 ? "left" : "right")}"
+                : kind == 2 ? $"walk: no free way round '{name}' that moves on her way; straight on"
+                : $"walk: '{name}' that moves is on her way, but she is at it or the leg passes it; straight on");
         }
 
         /// <summary>The first corner of the way round is behind her: within <see cref="PassWithin"/>, or gone
