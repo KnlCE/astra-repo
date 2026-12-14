@@ -110,7 +110,7 @@ dotnet run --project tools/MockLink -- [--profile <the game's Astra profile>] [-
 ## Known issues
 
 - After a level ends, in the truck, she sometimes falls and is put back beside you in her puff of
-  smoke (twice in a live check on 2026-12-12). The cause is not known yet.
+  smoke (seen twice). The cause is not known yet.
 
 ## Rules of the road
 

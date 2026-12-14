@@ -48,14 +48,21 @@ namespace AstraRepo
             astra.Defaults.TeleportDistance = 20f;
             // What she bumps into: everything a ray meets, but the level's NavmeshOnly boxes, which only
             // shape the navigation mesh and stop nobody (she was held up by 'NavMesh Box (1)' on her way to
-            // you, live check 2026-12-12).
+            // you).
             int navOnly = LayerMask.NameToLayer("NavmeshOnly");
             if (navOnly >= 0) astra.Defaults.GroundMask = Physics.DefaultRaycastLayers & ~(1 << navOnly);
+            // How dim she gets in the dark: R.E.P.O.'s levels are near black (no sun, ambient 0.01-0.02), and
+            // the engine's default floor, 0.20 of her albedo, left her bright where the scene around her was
+            // black. 0.05 is the lowest floor the engine accepts.
+            astra.UseLook(floor: 0.05f);
             astra.UseCamera(() => MainCamera.Get(CameraUtilsType.Static<object>("Instance")));
             astra.UsePlayer(_ => RepoPlayer.Locate());
             var orders = new Orders();
             work = new Work();
             astra.UseBrain(new RepoBrain(orders, work, HeightShare));
+            // The way across the level: the foundation's follower walks round walls and through doors on
+            // the game's NavMesh (going straight, she pressed into every door frame).
+            astra.UsePathHint(PathHints.NavMesh);
             astra.OnFrame(f =>
             {
                 var pc = RepoPlayer.Local;
@@ -77,6 +84,7 @@ namespace AstraRepo
 
         void Update()
         {
+            ReportFog();
             // Every lookup once, after the game has loaded its types: a name this build lacks is reported.
             if (probed || !RepoWorld.InLevel) return;
             probed = true;
@@ -86,6 +94,55 @@ namespace AstraRepo
             foreach (var m in GameType.Missing) Logger.LogWarning($"missing in this R.E.P.O.: {m}");
             foreach (var m in Repo.MissingMethods) Logger.LogWarning($"missing in this R.E.P.O.: {m}");
         }
+
+        string fogWhere = "menu";
+        bool fogOn;
+        FogMode fogMode;
+        float fogStart, fogEnd, fogDensity, fogLuminance, nextFogLine;
+
+        /// <summary>
+        /// The scene's fog, one line when the player arrives in a level, the shop or the truck, and again
+        /// when it changes there: the foundation hands <c>RenderSettings</c>' fog colour to her light as it
+        /// is, and a light colour turns her grey in the fog. Its own "her light here" line gives the mode,
+        /// not the colour. R.E.P.O. moves its fog all the time (its end eases from 15 m to 10 m and its
+        /// colour darkens as you walk: a line a frame), so a change is told when
+        /// it is a real one: fog on or off and a new mode at once, an extent moved by a metre or a density
+        /// or a brightness by a fifth at most every 5 s.
+        /// </summary>
+        void ReportFog()
+        {
+            string where = RepoWorld.Where;
+            bool arrived = where != fogWhere;
+            fogWhere = where;
+            if (where == "menu") return;
+            bool on = RenderSettings.fog;
+            FogMode mode = RenderSettings.fogMode;
+            if (!arrived && on == fogOn && (!on || mode == fogMode))
+            {
+                if (!on || UnityEngine.Time.unscaledTime < nextFogLine) return;
+                bool moved = mode == FogMode.Linear
+                    ? Mathf.Abs(RenderSettings.fogStartDistance - fogStart) >= 1f || Mathf.Abs(RenderSettings.fogEndDistance - fogEnd) >= 1f
+                    : Fifth(RenderSettings.fogDensity, fogDensity);
+                if (!moved && !Fifth(Luminance(RenderSettings.fogColor.linear), fogLuminance)) return;
+            }
+            fogOn = on;
+            fogMode = mode;
+            nextFogLine = UnityEngine.Time.unscaledTime + 5f;
+            if (!on) { Logger.LogInfo($"fog in the {where}: none"); return; }
+            Color colour = RenderSettings.fogColor, lin = colour.linear;
+            fogStart = RenderSettings.fogStartDistance;
+            fogEnd = RenderSettings.fogEndDistance;
+            fogDensity = RenderSettings.fogDensity;
+            fogLuminance = Luminance(lin);
+            string extent = mode == FogMode.Linear ? $"{fogStart:0.#}..{fogEnd:0.#} m" : $"density {fogDensity:0.####}";
+            Logger.LogInfo($"fog in the {where}: {mode} {extent}, colour {colour.r:0.000} {colour.g:0.000} {colour.b:0.000} " +
+                           $"(linear {lin.r:0.0000} {lin.g:0.0000} {lin.b:0.0000}, luminance {fogLuminance:0.0000})");
+        }
+
+        static float Luminance(Color lin) => 0.2126f * lin.r + 0.7152f * lin.g + 0.0722f * lin.b;
+
+        /// <summary>Whether <paramref name="now"/> is a fifth or more away from <paramref name="then"/>.</summary>
+        static bool Fifth(float now, float then) => Mathf.Abs(now - then) > 0.2f * Mathf.Max(Mathf.Abs(then), 1e-4f);
 
         void FixedUpdate() => work?.Fixed(UnityEngine.Time.fixedDeltaTime);
 

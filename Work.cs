@@ -140,15 +140,15 @@ namespace AstraRepo
 
         /// <summary>Where to stand by someone at <paramref name="feet"/>: there, when the level's mesh is
         /// right under them; else (on a table, a bed, crates) the nearest floor within 5 m that they can see,
-        /// else the nearest. The nearest alone was in the next room, through the wall, three times (live
-        /// check 2026-12-11: the cart left there, and she waited there until he got down).</summary>
+        /// else the nearest. The nearest alone was in the next room, through the wall, three times (R.E.P.O.:
+        /// the cart left there, and she waited there until they got down).</summary>
         public static Vector3 StandFor(Vector3 feet)
         {
             if (Vector3.Distance(feet, standFeet) < 0.3f && Time.time - standAt < 1f) return stand;
             string how;
             // On the floor: the mesh keeps off the walls by its agent's radius, so by a wall or in a corner the
-            // nearest of it is up to 0.9 m off (he stood on the floor and was "off it", live check
-            // 2026-12-11); and only the mesh he sees (the next room's lies a wall's width further).
+            // nearest of it is up to 0.9 m off (he stood on the floor and was "off it");
+            // and only the mesh he sees (the next room's lies a wall's width further).
             if (NavPath.Floor(feet, 0.9f, out var under) && Mathf.Abs(under.y - feet.y) < 0.4f
                 && (Flat(under - feet) < 0.3f || Sees(feet + Vector3.up * 1.2f, under, out _))) { stand = feet; how = null; }
             else if (FloorSeenFrom(feet, feet + Vector3.up * 1.2f, 5f, out var seen)) { stand = seen; how = "the nearest floor he sees"; }
@@ -189,13 +189,12 @@ namespace AstraRepo
                 {
                     var c = p + Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * r;
                     // The floor below the ring, not at his height: up on crates every ring point was over
-                    // 0.6 m above the floor and none was found (live check 2026-12-11).
+                    // 0.6 m above the floor and none was found.
                     if (!NavPath.Floor(c, 2.5f, out var m) || Flat(m - c) > 0.6f || m.y > p.y + 0.4f) continue;
                     float d = Vector3.Distance(m, p);
                     if (d >= best) continue;
                     // Seen: the chest or the head of one standing there (to a point half a metre up, the
-                    // desks and the crates of a room hid every floor around him on a table, live check
-                    // 2026-12-11).
+                    // desks and the crates of a room hid every floor around him on a table).
                     if (!Sees(eye, m, out var block)) { lastBlock = block; continue; }
                     best = d;
                     floor = m;
@@ -377,7 +376,7 @@ namespace AstraRepo
             var goal = Goal(player);
             float toGoal = Flat(goal - at);
             // Near only with no wall between: the cart was left in the next room, its wall within ComeGap
-            // of him (live check 2026-12-11, twice).
+            // of him (twice).
             if (Time.time >= nextStraight)
             {
                 nextStraight = Time.time + 0.25f;
@@ -631,7 +630,7 @@ namespace AstraRepo
             var right = Vector3.Cross(Vector3.up, away);
             var spot = new Vector3(at.x, player.Feet.y, at.z) + right * 1.3f - away * 0.4f;
             if (NavPath.Floor(spot, 1.5f, out var onFloor)) spot = onFloor;
-            // Smoothed: the spot follows your every step and turn, she should not (live check 2026-12-11:
+            // Smoothed: the spot follows your every step and turn, she should not (R.E.P.O.:
             // set anew each frame, she twitched and flickered).
             smoothSpot = smoothSpot == Vector3.zero ? spot : Vector3.Lerp(smoothSpot, spot, f.DeltaTime * 3f);
             var her = f.Her;
@@ -651,17 +650,11 @@ namespace AstraRepo
             {
                 way.Clear();
                 // Near: she keeps up beside you, walking when it moves away (more than half a metre, and
-                // then until she is within 0.25 m), facing the way she walks; standing, she turns to it.
-                // Facing it while she went sideways, her walk ran at it (live check 2026-12-11).
+                // then until she stands there), by her gait, facing the way she walks; standing, she turns
+                // to it. Facing it while she went sideways, her walk ran at it.
                 if (off > 0.5f) walking = true;
-                else if (off < 0.25f) walking = false;
-                if (walking)
-                {
-                    var dir = FlatDir(smoothSpot - her.Position);
-                    float step = Mathf.Min(off, Mathf.Clamp(off * 2.5f, 1f, WalkPace) * f.DeltaTime);
-                    Walker.Place(f, her.Position + dir * step, dir, 8f);
-                }
-                else Walker.Place(f, her.Position, FlatDir(at - her.Position), 4f);
+                if (walking && Walker.StepTo(f, smoothSpot, WalkPace, 8f)) walking = false;
+                if (!walking) Walker.Place(f, her.Position, FlatDir(at - her.Position), 4f);
             }
             var facing = FlatDir(at - her.Position);
             hand = her.Position + Vector3.up * 1.0f + facing * 0.3f + Vector3.Cross(Vector3.up, facing) * 0.18f;
@@ -877,10 +870,10 @@ namespace AstraRepo
                     if (way.Step(f, WalkPace) || Flat(her.Position - at) < 1.1f)
                     {
                         // Only what she can reach and see: where her way ended behind a wall, she pulled
-                        // things through it (live check 2026-12-11).
+                        // things through it.
                         float off = Flat(her.Position - at);
                         // Only from the floor it lies on or one she reaches up from (2.5 m): once she stood 8 m
-                        // over a thing and pulled it up to her (live check 2026-12-11).
+                        // over a thing and pulled it up to her.
                         float up = at.y - her.Position.y;
                         if (up > ReachUp + 0.3f || up < -1.5f)
                         {
@@ -896,7 +889,7 @@ namespace AstraRepo
                         // A wall is the level's own (no rigidbody: a chair or a box is not one), between it and
                         // her at every height (under a table it is seen from low, on a shelf from high), and
                         // not what it lies on or in (within half a metre of it: a shelf, a table; a bonsai on
-                        // a shelf was given up for "Colliders", live check 2026-12-11).
+                        // a shelf was given up for "Colliders").
                         string wallName = null;
                         foreach (float h in WallLooks)
                         {
@@ -947,10 +940,10 @@ namespace AstraRepo
                 {
                     var com = body.worldCenterOfMass;
                     // Stands on the level's floor, not on what she lifts: drawn out from a lower shelf
-                    // under her feet, a calculator lifted her with it, 8 m up (live check 2026-12-11).
+                    // under her feet, a calculator lifted her with it, 8 m up.
                     Stand(f, her, at);
                     // High up (a shelf over her head): she steps back while she takes it, so that what she
-                    // lowers comes down in front of the shelf, not onto it (live check 2026-12-11: a kettle
+                    // lowers comes down in front of the shelf, not onto it (R.E.P.O.: a kettle
                     // from a 2.9 m shelf, pulled down toward her chest under it, caught and lost value).
                     bool high = liftFrom.y - her.Position.y > chest + 0.5f;
                     if (high)
@@ -967,10 +960,10 @@ namespace AstraRepo
                         // Out first: half a metre toward her, a little up to clear a shelf's or a sill's lip
                         // (only sliding when something is right over it: a table top, a window's head), as
                         // high as her chest when it lies lower. Pulled straight at her chest, a thing on a
-                        // shelf or under a table catches on the edge (live check 2026-12-11).
+                        // shelf or under a table catches on the edge.
                         // "Over it" reaches as high as it is lifted to: a table top 0.7 m over a thing on the
                         // floor, a shelf over one on a table, were missed by a 0.6 m look, and it was pulled up
-                        // into them (live check 2026-12-11: a calculator, a USB stick). While something is over
+                        // into them (R.E.P.O.: a calculator, a USB stick). While something is over
                         // it, it slides on toward her, out from under.
                         under = Physics.Raycast(com, Vector3.up, Mathf.Max(0.6f, holdAt.y + 0.3f - com.y), SightMask, QueryTriggerInteraction.Ignore);
                         var toHer = FlatDir(her.Position - liftFrom);
@@ -991,7 +984,7 @@ namespace AstraRepo
                             float y = Mathf.Max(liftFrom.y + 0.15f, holdAt.y);
                             carry.Target = new Vector3(drawTo.x, y, drawTo.z);
                             // Out, or as near it as it gets (a 2 kg gold bar stayed 0.31 m short and was given
-                            // up, live check 2026-12-11).
+                            // up).
                             if (carry.Gap < 0.2f || carry.Gap < 0.5f && InPhase > 2f && carry.Speed < 0.3f) raised = true;
                         }
                     }
@@ -999,7 +992,7 @@ namespace AstraRepo
                     {
                         // Then to her chest, and only there does she walk off with it. The gap is to what it is
                         // pulled to now: on the frame it came out, it was still the way out (a kettle from a
-                        // 2.9 m shelf was hauled from up there and lost value, live check 2026-12-11).
+                        // 2.9 m shelf was hauled from up there and lost value).
                         // From high up: out over where she holds things first, at the height it came out at,
                         // then down.
                         if (high && !outOver)
@@ -1010,7 +1003,7 @@ namespace AstraRepo
                         else
                         {
                             // Near enough to her chest, or as near as it gets (a big soft toy stayed 0.37 m off
-                            // and was given up, live check 2026-12-11): Haul carries it on and waits for it if
+                            // and was given up): Haul carries it on and waits for it if
                             // it lags.
                             carry.Target = holdAt;
                             if (raisedFor < 0) raisedFor = Time.time;
@@ -1038,7 +1031,7 @@ namespace AstraRepo
                         way.Set(corners);
                     }
                     // Near the cart, over its rim before she gets there: carried at her chest it reached the
-                    // cart's side before she did, and hit it (live check 2026-12-11: a fossil lost $232).
+                    // cart's side before she did, and hit it (R.E.P.O.: a fossil lost $232).
                     var hold = holdAt;
                     bool lifting = false;
                     if (dest == Dest.Cart && Flat(her.Position - target) < arriveWithin + 1.6f)
@@ -1073,7 +1066,7 @@ namespace AstraRepo
                 {
                     // Set down, not dropped: lowered until its underside is on what lies below it (the
                     // floor, the cart's bottom, what is already in it), and let go only there, still
-                    // (live check 2026-12-11: a guitar let go above the floor fell and lost value).
+                    // (R.E.P.O.: a guitar let go above the floor fell and lost value).
                     var drop = DropPoint(player);
                     var com = body.worldCenterOfMass;
                     var b = Valuables.BoundsOf(item);
@@ -1098,7 +1091,7 @@ namespace AstraRepo
                 }
                 case Phase.PutBack:
                 {
-                    // Given up while she holds it: set down where it is, not dropped (live check 2026-12-11:
+                    // Given up while she holds it: set down where it is, not dropped (R.E.P.O.:
                     // a calculator she could not get out was let go in the air and lost value).
                     f.Hold(at);
                     var b = Valuables.BoundsOf(item);
@@ -1162,32 +1155,31 @@ namespace AstraRepo
         /// <summary>
         /// Where in the cart it goes: of a grid over the cart's floor (3 across, 4 along, kept its own
         /// half-width and 6 cm from the sides), the spot where it would come to rest lowest, nearer the
-        /// middle first (8 cm of height for a metre off it). Set down at the middle every time, things went on top of one another (live check
-        /// 2026-12-11: a cocktail glass set on another thing tipped over and lost value).
+        /// middle first (8 cm of height for a metre off it). Set down at the middle every time, things went on top of one another (R.E.P.O.:
+        /// a cocktail glass set on another thing tipped over and lost value).
         /// </summary>
         void ChooseCartSpot()
         {
             Carts.Box(cart, out var centre, out var rotation, out var size);
             var b = Valuables.BoundsOf(item);
             // Kept well off the sides: its whole half-width and a hand more (at 0.8 of it, plus 3 cm, things
-            // were set down at the very edge, "a little more and they would have fallen outside", live
-            // check 2026-12-11).
+            // were set down at the very edge, nearly falling outside).
             float half = Mathf.Max(b.extents.x, b.extents.z) + 0.06f;
             // The cart's own parts over its floor (its handle at one end) are not things in it: those spots
-            // looked full, and everything went to the other end on top of one another (live check
-            // 2026-12-11). Of the cart, only its floor counts.
+            // looked full, and everything went to the other end on top of one another.
+            // Of the cart, only its floor counts.
             // Of the cart, its every collider (its own rigidbody's, or under its object) is the cart: with
-            // only its rigidbody's, half the spots looked full of the cart's own parts (live check 2026-12-11).
+            // only its rigidbody's, half the spots looked full of the cart's own parts.
             var cartBody = Carts.Body(cart);
             var cartRoot = cart.transform;
             float floorY = centre.y - size.y * 0.5f + 0.1f;
             // The cart's "in the cart" box, the one the game counts loot by; at the handle's end a hand more
-            // (things went too near that end, live check 2026-12-11; walls cast for were not found).
+            // (things went too near that end; walls cast for were not found).
             float xNeg = size.x * 0.5f, xPos = xNeg, zNeg = size.z * 0.5f, zPos = zNeg;
             var handleAt = Quaternion.Inverse(rotation) * (Carts.Handle(cart) - centre);
             float handleZ = handleAt.z;
             // At the handle's end a hand more, and never past the handle point (it lies at that end's wall of
-            // the game's box: 0.31 m from the middle of a box 0.61 m deep, live check 2026-12-11).
+            // the game's box: 0.31 m from the middle of a box 0.61 m deep).
             if (handleZ > 0) zPos = Mathf.Min(zPos, handleZ) - 0.15f; else zNeg = Mathf.Min(zNeg, -handleZ) - 0.15f;
             float xMin = -xNeg + half, xMax = xPos - half, zMin = -zNeg + half, zMax = zPos - half;
             if (xMin > xMax) xMin = xMax = (xMin + xMax) * 0.5f;

@@ -6,7 +6,7 @@ namespace AstraRepo
     /// <summary>
     /// The level's doors (R.E.P.O.'s <c>PhysGrabHinge</c>), which a player opens by walking into them: the
     /// game opens a closed door once it turns (its body's spin above a small threshold), and a player's body
-    /// turns it. She has no body, so she went through closed doors (live check 2026-12-11: she walked through
+    /// turns it. She has no body, so she went through closed doors (R.E.P.O.: she walked through
     /// doors instead of pushing them open): here she pushes the door in her way at the pace she
     /// walks, as a player's body would. Only when the player is alone (the host's physics; the rule for all
     /// she does to the level's things).

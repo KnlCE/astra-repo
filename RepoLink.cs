@@ -400,7 +400,7 @@ namespace AstraRepo
         {
             var player = RepoPlayer.Locate();
             if (player == null) return LinkResult.Refuse(LinkRefusal.Busy);
-            // Whatever you hold, a valuable or not (live check 2026-12-11: a crate of skins, with no price,
+            // Whatever you hold, a valuable or not (R.E.P.O.: a crate of skins, with no price,
             // was refused); not a cart (it has its own tool) and not a monster's or a player's body.
             var thing = RepoPlayer.HeldOrLookedAt(out bool held);
             if (thing == null || !held || Valuables.GrabIsBeing(thing)) return LinkResult.Refuse(LinkRefusal.UnknownTarget);
