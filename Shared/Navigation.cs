@@ -218,9 +218,11 @@ namespace Astra.Repo.Shared
             if (said == roundSaid) return;
             roundSaid = said;
             string name = round.Body.name;
+            var b = round.Body.bounds.center;
+            string where = $" (her ({at.x:0.00}, {at.z:0.00}), the leg's end ({c.x:0.00}, {c.z:0.00}), it at ({b.x:0.00}, {b.z:0.00}))";
             Note(kind == 1 ? $"walk: round '{name}' that moves on her way, {ahead.Count} corner(s) by her {(round.Side > 0 ? "left" : "right")}"
-                : kind == 2 ? $"walk: no free way round '{name}' that moves on her way; straight on"
-                : $"walk: '{name}' that moves is on her way, but she is at it or the leg passes it; straight on");
+                : kind == 2 ? $"walk: no free way round '{name}' that moves on her way; straight on{where}"
+                : $"walk: '{name}' that moves is on her way, but she is at it or the leg's end is at it, or the leg passes it; straight on{where}");
         }
 
         /// <summary>The first corner of the way round is behind her: within <see cref="PassWithin"/>, or gone

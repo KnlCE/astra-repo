@@ -863,6 +863,7 @@ namespace AstraRepo
                     }
                     if (!wayToItem)
                     {
+                        spot = OffCarts(at, her.Position, spot);
                         if (!Route(her.Position, spot, corners, Reach * 3)) { ItemFailed($"no way from her to it ({Flat(spot - her.Position):0.0} m, her {her.Position}, it {at})"); return; }
                         way.Set(corners);
                         wayToItem = true;
@@ -1228,6 +1229,51 @@ namespace AstraRepo
             cartSpotKnown = true;
             Plugin.Log?.LogInfo($"carry: {item.name} goes to ({cartSpot.x:0.00}, {cartSpot.z:0.00}) in the cart, landing {best:0.00} "
                 + $"(floor {floorY - 0.1f:0.00}; box {size.x:0.00}x{size.z:0.00}, handle at ({handleAt.x:0.00}, {handleAt.y:0.00}, {handleAt.z:0.00}); {full} of 12 spots full; x {xMin:0.00}..{xMax:0.00}, z {zMin:0.00}..{zMax:0.00}; lands{lands})");
+        }
+
+        /// <summary>How far off a cart's colliders the spot she takes a thing from keeps, metres: her body
+        /// (0.25), the room her way round a body keeps off it (0.2), and a little.</summary>
+        const float OffCart = 0.5f;
+        static readonly Collider[] nearSpot = new Collider[24];
+
+        /// <summary>Where she stands to take the thing at <paramref name="at"/>: <paramref name="spot"/> (short of
+        /// it on her side), or, when that is in a cart or against one, the nearest spot as far off the thing,
+        /// round it, that is not. A thing lying right behind a cart put the end of her way in the cart: a way
+        /// round a body does not end in it, and she walked through the cart.</summary>
+        Vector3 OffCarts(Vector3 at, Vector3 from, Vector3 spot)
+        {
+            if (!ByCart(spot)) return spot;
+            var toIt = FlatDir(at - from);
+            float off = Flat(at - spot);
+            if (toIt == Vector3.zero || off < 0.05f) return spot;
+            for (int i = 1; i <= 4; i++)
+                for (int side = 1; side >= -1; side -= 2)
+                {
+                    if (i == 4 && side < 0) break; // straight behind it: once
+                    var p = at - Quaternion.AngleAxis(side * 45f * i, Vector3.up) * toIt * off;
+                    if (!NavPath.Floor(p, 1.2f, out _) || ByCart(p)) continue;
+                    Plugin.Log?.LogInfo($"collect: short of {item.name} on her side is in a cart or against one; she takes it from {45 * i} degrees round it");
+                    return p;
+                }
+            Plugin.Log?.LogInfo($"collect: all round {item.name} is in a cart or against one; she takes it from where her way ends");
+            return spot;
+        }
+
+        /// <summary>A cart's collider within <see cref="OffCart"/> of her standing at <paramref name="p"/>
+        /// (her height, from the floor under it).</summary>
+        static bool ByCart(Vector3 p)
+        {
+            float y = NavPath.Floor(p, 1.2f, out var floor) ? floor.y : p.y;
+            int n = Physics.OverlapCapsuleNonAlloc(new Vector3(p.x, y + 0.3f + OffCart, p.z), new Vector3(p.x, y + 1.6f - OffCart, p.z),
+                OffCart, nearSpot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var rb = nearSpot[i].attachedRigidbody;
+                if (rb == null || rb.isKinematic) continue;
+                foreach (var cart in Carts.All())
+                    if (Carts.Body(cart) == rb) return true;
+            }
+            return false;
         }
 
         static bool OfCart(Collider c, Rigidbody cartBody, Transform cartRoot) =>
