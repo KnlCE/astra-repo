@@ -137,9 +137,10 @@ namespace Astra.Repo.Shared
             }
             var c = path[corner];
             bool last = corner == path.Count - 1;
+            float d = Flat(c - at);
+            if (!last) pace = Mathf.Min(pace, CornerPace(d, at, c, path[corner + 1]));
             var step = gait.Walk(at, c, pace, f.DeltaTime, stopThere: last);
             var p = at + step;
-            float d = Flat(c - at);
             if (d > 1e-3f) p.y = Mathf.Lerp(at.y, c.y, Mathf.Clamp01(step.magnitude / d));
             if (last && Flat(c - p) <= Gait.ArrivedWithin && gait.Speed < 0.2f) corner = path.Count;
             Place(f, p, gait.Speed > 0.05f ? gait.Direction : new Vector3(c.x - p.x, 0, c.z - p.z), turnRate);
@@ -158,6 +159,29 @@ namespace Astra.Repo.Shared
             var p = at + gait.Walk(at, to, pace, f.DeltaTime, stopThere: true);
             Place(f, p, gait.Speed > 0.05f ? gait.Direction : Vector3.zero, turnRate);
             return Flat(to - p) <= Gait.ArrivedWithin && gait.Speed < 0.2f;
+        }
+
+        /// <summary>The speed she takes a corner at: <see cref="CornerTop"/> straight on, down to
+        /// <see cref="CornerLeast"/> for a turn back (about a walk for a right angle).</summary>
+        const float CornerTop = 3f, CornerLeast = 0.5f;
+
+        /// <summary>
+        /// The fastest she walks <paramref name="left"/> metres before the corner <paramref name="c"/> (from
+        /// <paramref name="at"/>, on to <paramref name="next"/>), so that slowing as her gait does she takes
+        /// its turn at a corner's speed: √(A² + c²), A her gait's <see cref="Gait.ArriveSpeed"/>. At speed her
+        /// gait turns in an arc v²/4 wide and Place minds no collider, so at full pace a right angle swung her
+        /// a metre off the path, into a door's jamb or over the top of a stair. The same cap as the
+        /// foundation's follower (its PathLaw.CornerCap, internal to the SDK).
+        /// </summary>
+        static float CornerPace(float left, Vector3 at, Vector3 c, Vector3 next)
+        {
+            float a = gait.ArriveSpeed(left);
+            float inX = c.x - at.x, inZ = c.z - at.z, outX = next.x - c.x, outZ = next.z - c.z;
+            float inLen = Mathf.Sqrt(inX * inX + inZ * inZ), outLen = Mathf.Sqrt(outX * outX + outZ * outZ);
+            float cos = inLen > 1e-3f && outLen > 1e-3f ? (inX * outX + inZ * outZ) / (inLen * outLen) : 1f;
+            float k = (1 + Mathf.Clamp(cos, -1f, 1f)) * 0.5f;
+            float turn = CornerLeast + (CornerTop - CornerLeast) * k * k;
+            return Mathf.Sqrt(a * a + turn * turn);
         }
 
         static void Continue(Her her)
