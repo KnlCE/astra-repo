@@ -1046,7 +1046,8 @@ namespace AstraRepo
                     // it goes up over the cart's rim.
                     float pace = carry.Gap > 1.0f || lifting ? 0 : carry.Using.MaxSpeed * 0.85f;
                     if (carry.Gap > 3f && InPhase > 2f) { GiveUp($"it fell behind ({carry.Gap:0.0} m)"); return; }
-                    if (way.Step(f, pace) || Flat(her.Position - target) < arriveWithin)
+                    // Not round bodies: what she carries is the body nearest on her way.
+                    if (way.Step(f, pace, roundBodies: false) || Flat(her.Position - target) < arriveWithin)
                     {
                         if (dest == Dest.Cart) ChooseCartSpot();
                         Go(Phase.Over);
