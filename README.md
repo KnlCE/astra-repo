@@ -85,6 +85,14 @@ API: never name a member Unity 6 renamed (`Rigidbody.velocity` is `linearVelocit
 A tagged push (`v*`) builds and publishes `astra-gi.zip` to a GitHub release through
 `.github/workflows/release.yml`.
 
+## Tests
+
+What the plugin decides without the game (`TruckLaw.cs`: the truck at its door) is played without Unity:
+
+```bash
+dotnet test tests/AstraRepo.Tests
+```
+
 ## Check the game's names
 
 Every type and member this plugin reads from R.E.P.O. is listed in `members.tsv`. After every

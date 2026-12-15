@@ -27,10 +27,8 @@ namespace AstraRepo
         const float Sample = 0.25f;
         /// <summary>The heights (knee, chest) at which nothing of the game's may be on a straight way.</summary>
         static readonly float[] SeeHeights = { 0.5f, 1.1f };
-        /// <summary>In the truck within this of you, she stands by you, metres.</summary>
-        const float NearYou = 2.2f;
-        /// <summary>Walking up to you, she stops this short of your feet, metres.</summary>
-        const float StopShort = 1.4f;
+        /// <summary>By you, and how short of you she stops walking up, metres (<see cref="TruckLaw"/>).</summary>
+        const float NearYou = TruckLaw.NearYou, StopShort = TruckLaw.StopShort;
         /// <summary>Unable to get in to you this long, she is put by you in the truck, seconds.</summary>
         const float GiveUpAfter = 3f;
         /// <summary>Her puff: vanishing, then until it is let go (the foundation's own timing).</summary>
@@ -53,6 +51,8 @@ namespace AstraRepo
         readonly List<Vector3> corners = new List<Vector3>();
         int corner, straightFrom;
         Vector3 wayEntry;
+        // Where her way in began, for its line: the door's point of the level's paths, or where she stood.
+        string wayFrom;
         Vector3 plannedFor = new Vector3(float.NaN, 0, 0);
         float nextPlan;
         Going going;
@@ -121,12 +121,13 @@ namespace AstraRepo
             var feet = player.Feet;
             float apart = Flat(feet - her.Position);
             if (going == Going.Out) Idle();
-            // By you: in the truck, or at its door with you just inside it.
-            float near = walking ? StopShort + 0.3f : NearYou;
-            if (apart < near && (herIn || apart < StopShort + 0.4f))
+            // By you: in the truck, or outside its room (its step, its ramp, the floor at its door) with nothing
+            // between your chests; else only just at its door (TruckLaw.Beside). The ray only where it decides.
+            bool clear = !herIn && !walking && apart >= StopShort + 0.4f && apart < NearYou && ChestToChest(f, her.Position, feet);
+            if (TruckLaw.Beside(apart, walking, herIn, clear))
             {
                 if (going == Going.In && fromOutside)
-                    Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({entrySource}), {straightWalked:0.0} m straight");
+                    Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({wayFrom}), {straightWalked:0.0} m straight");
                 Idle();
                 cantFor = 0;
                 beside = true;
@@ -156,7 +157,7 @@ namespace AstraRepo
             if (there)
             {
                 if (going == Going.In && fromOutside)
-                    Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({entrySource}), {straightWalked:0.0} m straight");
+                    Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({wayFrom}), {straightWalked:0.0} m straight");
                 Idle();
                 beside = true;
             }
@@ -195,8 +196,10 @@ namespace AstraRepo
             return true;
         }
 
-        /// <summary>The way to you: in the truck, straight to you; else the level's way to its door, and
-        /// straight in from there. Asked again when you have moved a metre, at most twice a second.</summary>
+        /// <summary>The way to you: in the truck, straight to you; outside it with a straight way to you from
+        /// where she stands (its step, its ramp, the floor at its door), straight from there too; else the level's
+        /// way to its door, and straight in from there. Asked again when you have moved a metre, at most twice a
+        /// second.</summary>
         bool Plan(FrameContext f, bool herIn, Vector3 feet, out string why)
         {
             why = null;
@@ -221,6 +224,26 @@ namespace AstraRepo
                 plannedFor = feet;
                 return true;
             }
+            // Outside its room with a straight way to you from where she stands: straight in from there. By the
+            // door's point of the level's paths, behind her on its step, she walked back to it and round.
+            float apart = Flat(feet - her);
+            var near = ShortOf(her, feet);
+            if (TruckLaw.StraightFromHer(false, apart, apart <= TruckLaw.StraightIn && Straight(f, her, near, out _)))
+            {
+                if (going != Going.In)
+                {
+                    Begin(Going.In);
+                    fromOutside = volume.Count > 0 && !InVolume(her);
+                }
+                else BeginKeep();
+                way.Add(her);
+                way.Add(near);
+                straightFrom = 0;
+                wayEntry = her;
+                wayFrom = "straight from where she stood";
+                plannedFor = feet;
+                return true;
+            }
             if (!Entry(f, feet, out var at, out why)) return Drop(out why, why);
             var o = NavPath.Options.Default;
             o.Snap = 2f;
@@ -238,6 +261,7 @@ namespace AstraRepo
             var stopIn = ShortOf(at, feet);
             if (Flat(stopIn - at) > 0.05f) way.Add(stopIn);
             wayEntry = at;
+            wayFrom = entrySource;
             plannedFor = feet;
             return true;
         }
@@ -481,6 +505,16 @@ namespace AstraRepo
             // ...in her puff (raised before her new place goes out: the engine throws it where she appears).
             f.Cues.Trigger("teleport_in");
             doneLeft = PuffDone;
+        }
+
+        /// <summary>Nothing of the game's between her chest at <paramref name="her"/> and yours at
+        /// <paramref name="feet"/> (your own colliders are skipped).</summary>
+        static bool ChestToChest(FrameContext f, Vector3 her, Vector3 feet)
+        {
+            var from = her + Vector3.up * SeeHeights[1];
+            var d = feet + Vector3.up * SeeHeights[1] - from;
+            float l = d.magnitude;
+            return l < 0.05f || !f.Raycast(from, d / l, l, out _);
         }
 
         /// <summary>Where she stops walking up to <paramref name="to"/> from <paramref name="from"/>:
