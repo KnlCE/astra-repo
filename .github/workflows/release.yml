@@ -112,6 +112,25 @@ jobs:
             echo "prerelease=${{ env.PUBLISH_AS_PRERELEASE == 'true' || contains(github.ref_name, '-') || (github.event_name == 'workflow_dispatch' && inputs.prerelease == true) }}"
           } >> "$GITHUB_OUTPUT"
 
+      # `gi-probe compat` as the catalogue's ingest runs it for a source Astra 0.2.7 reads (astra.repo
+      # is one): may the release reach Astra 0.2.7 and launcher 0.3.1. Any finding fails the release,
+      # but needs-newer-astra on a prerelease (0.2.7 never installs a prerelease). On a tag only: it
+      # checks the tag.
+      - name: Check astra-gi.zip against Astra 0.2.7 as the catalogue will (gi-probe compat)
+        if: steps.mode.outputs.publish == 'true'
+        env:
+          PRERELEASE: ${{ steps.mode.outputs.prerelease }}
+        run: |
+          pre=""
+          if [ "$PRERELEASE" = "true" ]; then pre="--prerelease"; fi
+          set +e
+          ./gi-probe compat --zip astra-gi.zip --source astra.repo --tag "$GITHUB_REF_NAME" --asset astra-gi.zip \
+            --sha256 "$(sha256sum astra-gi.zip | cut -d' ' -f1)" $pre > gi-probe-compat.json
+          code=$?
+          set -e
+          jq . gi-probe-compat.json
+          jq -e --argjson pre "$PRERELEASE" '.verdict == "pass" or ($pre and ((.findings // []) | length) > 0 and all(.findings[]; .code == "needs-newer-astra"))' gi-probe-compat.json > /dev/null || { echo "gi-probe compat refused astra-gi.zip (exit $code): not publishing"; exit 1; }
+
       - name: Upload astra-gi.zip as a workflow artifact (not publishing)
         if: steps.mode.outputs.publish != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
