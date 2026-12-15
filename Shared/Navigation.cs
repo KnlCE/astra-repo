@@ -56,12 +56,23 @@ namespace Astra.Repo.Shared
 
         public Vector3 End => path.Count > 0 ? path[path.Count - 1] : Vector3.zero;
 
+        /// <summary>A new path. The same walk asked again (its end moved under a metre: a walk up to you or
+        /// a step of help asked anew every 0.75 s) keeps its way round a body: the side it goes round by, and
+        /// its line said once; the way is asked again from the new path at once.</summary>
         public void Set(List<Vector3> corners)
         {
+            bool same = path.Count > 0 && corners.Count > 0 && Flat(corners[corners.Count - 1] - path[path.Count - 1]) < 1f;
             path.Clear();
             path.AddRange(corners);
             corner = path.Count > 1 ? 1 : path.Count;
-            Unround();
+            if (!same)
+            {
+                Unround();
+                return;
+            }
+            ahead.Clear();
+            roundIn = 0;
+            roundAt = -1;
         }
 
         public void Clear()
