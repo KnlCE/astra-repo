@@ -30,6 +30,9 @@ A game integration for Astra on the [Astra Unity foundation](https://github.com/
   another player in the game these tools are refused (`not_alone`), and her work stops at once.
 - She knows only the valuables someone has found (what shows on your map) and the ones she has seen
   herself, near her, in her line of sight: never what nobody has seen.
+- On her way she goes round a cart or another thing the physics moves (the level's own paths leave
+  them out), by its shorter side; a thing lying right behind a cart she takes from beside it. She
+  walks into the truck and out of it at its door.
 
 The table that declares all of it is `[integration.link]` in `astra-gi.toml`, with its schemas and her
 skill in `astra/`; `RepoLink.cs` answers it. The only change to the game's own code is one Harmony
@@ -111,6 +114,8 @@ dotnet run --project tools/MockLink -- [--profile <the game's Astra profile>] [-
 
 - After a level ends, in the truck, she sometimes falls and is put back beside you in her puff of
   smoke (seen twice). The cause is not known yet.
+- With no way round a cart (in a narrow passage, against a wall) she goes through it. Following you,
+  she can still walk into a cart she is already against.
 
 ## Rules of the road
 

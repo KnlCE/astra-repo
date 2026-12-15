@@ -63,6 +63,7 @@ namespace AstraRepo
             // The way across the level: the foundation's follower walks round walls and through doors on
             // the game's NavMesh (going straight, she pressed into every door frame).
             astra.UsePathHint(PathHints.NavMesh);
+            Astra.Repo.Shared.Walker.Note = m => Log?.LogInfo(m);
             astra.OnFrame(f =>
             {
                 var pc = RepoPlayer.Local;
