@@ -1,14 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace AstraRepo.Tests
 {
     /// <summary>
-    /// The truck at its door, played on the floor plan (metres; x and z as the level has them). The cases are
-    /// from a log: you on the truck's step, she on its ramp or the floor at its door, outside its room, and
-    /// every half step of yours she walked back to the door's point of the level's paths and round to where
-    /// she stood (her way 3 to 7 m, where it left her 0.1 to 0.8 m from where she was).
+    /// The truck at its door, played on the floor plan (metres, x and z). The game's look along a line is a
+    /// line the plan's walls do not cross. Some cases are from a log: you on the truck's step, she on its ramp
+    /// or the floor at its door, outside its room, and every half step of yours she walked back to the door's
+    /// point of the level's paths and round to where she stood (her way 3 to 7 m, where it left her 0.1 to
+    /// 0.8 m from where she was).
     /// </summary>
     public class TruckLawTests
     {
@@ -23,8 +25,29 @@ namespace AstraRepo.Tests
             public override string ToString() => $"({X:0.00}, {Z:0.00})";
         }
 
-        /// <summary>The door's point of the level's paths (the game's own at the truck), and the nearest point of
-        /// the level's mesh she was taken in from later.</summary>
+        /// <summary>Whether segment a–b crosses segment c–d.</summary>
+        static bool Crosses(P a, P b, P c, P d)
+        {
+            static float Side(P o, P p, P q) => (p.X - o.X) * (q.Z - o.Z) - (p.Z - o.Z) * (q.X - o.X);
+            float d1 = Side(c, d, a), d2 = Side(c, d, b), d3 = Side(a, b, c), d4 = Side(a, b, d);
+            return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+        }
+
+        /// <summary>A look along the plan: clear where none of <paramref name="walls"/> crosses the line.</summary>
+        static TruckLaw.Line Plan(params (P a, P b)[] walls) =>
+            (ax, az, bx, bz) => !walls.Any(w => Crosses(new P(ax, az), new P(bx, bz), w.a, w.b));
+
+        // A truck: its room x in [-1.2, 1.2], z in [0, 6], walls left, right and front, its back open at z = 0
+        // (the door, with its ramp outside); the door's point of the level's paths 2 m out.
+        static readonly (P, P) LeftWall = (new P(-1.2f, 0), new P(-1.2f, 6)),
+            RightWall = (new P(1.2f, 0), new P(1.2f, 6)), FrontWall = (new P(-1.2f, 6), new P(1.2f, 6));
+        static readonly P Door = new P(0, -2);
+        static readonly TruckLaw.Line Truck = Plan(LeftWall, RightWall, FrontWall), Open = Plan();
+
+        static bool InTheRoom(P p) => p.X > -1.2f && p.X < 1.2f && p.Z > 0 && p.Z < 6;
+
+        /// <summary>The door's point of the paths in the log, and the nearest point of the level's mesh she was
+        /// taken in from later.</summary>
         static readonly P PathPoint = new P(0.00f, 21.77f), MeshPoint = new P(-1.90f, 12.56f);
 
         static float Angle(P a, P b)
@@ -35,19 +58,19 @@ namespace AstraRepo.Tests
             return MathF.Acos(Math.Clamp(c, -1f, 1f)) * 180f / MathF.PI;
         }
 
-        /// <summary>Where she stops walking up to <paramref name="to"/> from <paramref name="from"/> (as the truck).</summary>
         static P ShortOf(P from, P to)
         {
-            float d = (to - from).Length;
-            return d <= TruckLaw.StopShort ? from : from + (to - from) * ((d - TruckLaw.StopShort) / d);
+            TruckLaw.ShortOf(from.X, from.Z, to.X, to.Z, out float x, out float z);
+            return new P(x, z);
         }
 
+        static bool Sees(TruckLaw.Line sees, P her, P you) => sees(her.X, her.Z, you.X, you.Z);
+
         /// <summary>Her way in from outside the truck's room, as the truck builds it: straight from where she
-        /// stands, else by the door's point to <see cref="TruckLaw.StopShort"/> of you.</summary>
-        static List<P> WayIn(P her, P you, P door, bool straight)
+        /// stands when the law says so, else by the door's point to <see cref="TruckLaw.StopShort"/> of you.</summary>
+        static List<P> WayIn(P her, P you, P door, TruckLaw.Line walks, TruckLaw.Line sees)
         {
-            float apart = (you - her).Length;
-            if (TruckLaw.StraightFromHer(false, apart, straight)) return new List<P> { her, ShortOf(her, you) };
+            if (TruckLaw.StraightFromHer(false, her.X, her.Z, you.X, you.Z, walks, sees)) return new List<P> { her, ShortOf(her, you) };
             return new List<P> { her, door, ShortOf(door, you) };
         }
 
@@ -90,26 +113,79 @@ namespace AstraRepo.Tests
             var toYou = you - her;
             float apart = toYou.Length;
 
-            // The old way (by the door's point): back first, round, and to where she stood.
-            var old = WayIn(her, you, door, straight: false);
+            // The old way (always by the door's point): back first, round, and to where she stood.
+            var old = new List<P> { her, door, ShortOf(door, you) };
             float oldTurn = Angle(old[1] - old[0], toYou);
             float oldLeft = (old[old.Count - 1] - her).Length;
             Assert.True(oldTurn > 120f, $"the old way went {oldTurn:0}° off the way to you");
             Assert.True(oldLeft < 1f, $"the old way left her {oldLeft:0.0} m from where she stood");
             Assert.True(Length(old) > 2f * oldLeft + 1.5f, $"the old way was {Length(old):0.0} m");
 
-            // Now: by you (nothing between your chests at its door), or a straight step up to you.
-            bool beside = TruckLaw.Beside(apart, walking: false, herIn: false, clearToYou: true);
+            // Now, the door open and nothing between you: by you, or a straight step up to you.
+            bool beside = TruckLaw.Beside(apart, walking: false, herIn: false, seesYou: Sees(Open, her, you));
             float walked = 0, turn = 0;
             if (!beside)
             {
-                var now = WayIn(her, you, door, straight: true);
+                var now = WayIn(her, you, door, Open, Open);
                 walked = Length(now);
                 turn = Angle(now[1] - now[0], toYou);
                 Assert.True(turn < 10f, $"her way now goes {turn:0}° off the way to you");
                 Assert.True(walked <= apart - TruckLaw.StopShort + 0.01f, $"her way now is {walked:0.0} m, {apart:0.0} m from you");
             }
             Say($"{apart:0.00} m from you: the old way {Length(old):0.0} m, {oldTurn:0}° back, left her {oldLeft:0.0} m from her place; now {(beside ? "she stays" : $"{walked:0.0} m straight, {turn:0}°")}");
+        }
+
+        [Fact]
+        public void Behind_its_wall_she_neither_stands_by_you_nor_walks_up_straight()
+        {
+            // You a step inside the truck by its left wall; she outside that wall.
+            var you = new P(-0.2f, 1.8f);
+            var her = new P(-2.6f, 1.0f);
+            float apart = (you - her).Length;
+            // Looked at only as far as where she stops (the old check), the way was straight, and it ended
+            // outside the wall.
+            var oldNear = ShortOf(her, you);
+            Assert.True(TruckLaw.StraightFromHer(false, her.X, her.Z, you.X, you.Z, Truck, sees: (a, b, c, d) => true));
+            Assert.False(InTheRoom(oldNear), $"the old way's end {oldNear} is in the room");
+            // Seen all the way to you, it is not straight: by the door's point, and into the room.
+            var way = WayIn(her, you, Door, Truck, Truck);
+            Assert.Equal(3, way.Count);
+            Assert.True(InTheRoom(way[2]), $"her way ends at {way[2]}, not in the room");
+            // Nearer, just outside the wall: no longer by you (within 1.8 m she was, by the door's old rule).
+            var close = new P(-1.7f, 1.6f);
+            float closeApart = (you - close).Length;
+            Assert.True(closeApart < TruckLaw.StopShort + 0.4f);
+            Assert.False(TruckLaw.Beside(closeApart, walking: false, herIn: false, seesYou: Sees(Truck, close, you)));
+            Assert.False(TruckLaw.Beside(apart, walking: false, herIn: false, seesYou: Sees(Truck, her, you)));
+        }
+
+        [Fact]
+        public void At_its_open_door_she_walks_up_straight_from_where_she_stands()
+        {
+            var you = new P(0.1f, 2.5f);
+            var her = new P(0.3f, -1.0f);
+            float apart = (you - her).Length;
+            Assert.False(TruckLaw.Beside(apart, walking: false, herIn: false, seesYou: Sees(Truck, her, you)));
+            var way = WayIn(her, you, Door, Truck, Truck);
+            Assert.Equal(2, way.Count);
+            Assert.True(Angle(way[1] - way[0], you - her) < 1f);
+            Assert.True(InTheRoom(way[1]), $"she stops at {way[1]}");
+            // Arrived, she is by you.
+            Assert.True(TruckLaw.Beside((you - way[1]).Length, walking: false, herIn: false, seesYou: Sees(Truck, way[1], you)));
+        }
+
+        [Fact]
+        public void She_walks_only_to_where_she_stops_but_must_see_you_all_the_way()
+        {
+            // A cart: in her way it stops her walk; she sees over it.
+            var you = new P(0, 3);
+            var her = new P(0, -1.5f);
+            var cartBetween = (new P(-0.5f, 0.5f), new P(0.5f, 0.5f));   // between her and where she stops
+            var cartByYou = (new P(-0.5f, 2.2f), new P(0.5f, 2.2f));     // in the last 1.4 m, which she does not walk
+            Assert.False(TruckLaw.StraightFromHer(false, her.X, her.Z, you.X, you.Z, walks: Plan(cartBetween), sees: Open));
+            Assert.True(TruckLaw.StraightFromHer(false, her.X, her.Z, you.X, you.Z, walks: Plan(cartByYou), sees: Open));
+            // A wall in those last metres: she does not see you, so not straight.
+            Assert.False(TruckLaw.StraightFromHer(false, her.X, her.Z, you.X, you.Z, walks: Plan(cartByYou), sees: Plan(cartByYou)));
         }
 
         /// <summary>
@@ -127,8 +203,10 @@ namespace AstraRepo.Tests
             {
                 you += axis * (i % 2 == 0 ? 0.5f : -0.25f);
                 float apart = (you - her).Length;
-                if (TruckLaw.Beside(apart, walking: false, herIn: false, clearToYou: now)) continue;
-                var way = WayIn(her, you, PathPoint, straight: now);
+                // Before: by you within 1.8 m outside its room, and always in by the door's point.
+                bool beside = now ? TruckLaw.Beside(apart, false, false, Sees(Open, her, you)) : apart < TruckLaw.StopShort + 0.4f;
+                if (beside) continue;
+                var way = now ? WayIn(her, you, PathPoint, Open, Open) : new List<P> { her, PathPoint, ShortOf(PathPoint, you) };
                 float turn = Angle(way[1] - way[0], you - her);
                 walks++;
                 if (turn > 90f) back++;
@@ -136,7 +214,6 @@ namespace AstraRepo.Tests
                 worstTurn = Math.Max(worstTurn, turn);
                 her = way[way.Count - 1];
             }
-            Assert.True(TruckLaw.Beside((you - her).Length, false, false, now), "she ended by you");
             return (walks, back, walked, worstTurn);
         }
 
@@ -155,20 +232,18 @@ namespace AstraRepo.Tests
         }
 
         [Fact]
-        public void Through_its_wall_or_far_off_she_keeps_the_doors_rule_and_the_levels_paths()
+        public void Walking_up_or_far_off_or_in_the_room_the_rules_stay()
         {
-            // 2 m from you outside its room: by you only with nothing between your chests.
-            Assert.True(TruckLaw.Beside(2.0f, walking: false, herIn: false, clearToYou: true));
-            Assert.False(TruckLaw.Beside(2.0f, walking: false, herIn: false, clearToYou: false));
-            Assert.True(TruckLaw.Beside(1.7f, walking: false, herIn: false, clearToYou: false));
-            Assert.True(TruckLaw.Beside(2.0f, walking: false, herIn: true, clearToYou: false));
             // Walking up to you she goes on to StopShort and a little, wherever she is.
-            Assert.False(TruckLaw.Beside(2.0f, walking: true, herIn: true, clearToYou: true));
-            // Outside its room: straight only with a straight way, and not from afar.
-            Assert.False(TruckLaw.StraightFromHer(false, 3f, straightToYou: false));
-            Assert.False(TruckLaw.StraightFromHer(false, TruckLaw.StraightIn + 1f, straightToYou: true));
-            Assert.True(TruckLaw.StraightFromHer(false, 3f, straightToYou: true));
-            Assert.True(TruckLaw.StraightFromHer(true, 10f, straightToYou: false));
+            Assert.False(TruckLaw.Beside(2.0f, walking: true, herIn: true, seesYou: true));
+            Assert.True(TruckLaw.Beside(1.6f, walking: true, herIn: false, seesYou: true));
+            // In the truck's room she is by you within NearYou, whatever is between (as ever).
+            Assert.True(TruckLaw.Beside(2.0f, walking: false, herIn: true, seesYou: false));
+            // Outside its room, from afar: by the level's paths, however clear the line.
+            Assert.False(TruckLaw.StraightFromHer(false, 0, 0, 0, TruckLaw.StraightIn + 1f, Open, Open));
+            Assert.True(TruckLaw.StraightFromHer(false, 0, 0, 0, TruckLaw.StraightIn - 1f, Open, Open));
+            // In it: straight, as ever.
+            Assert.True(TruckLaw.StraightFromHer(true, 0, 0, 0, 10, Truck, Truck));
         }
     }
 }

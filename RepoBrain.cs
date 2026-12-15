@@ -134,7 +134,19 @@ namespace AstraRepo
                 nextWay = Time.time + 0.75f;
                 var o = NavPath.Options.Default;
                 o.MaxLength = 120f;
-                if (NavPath.Find(her.Position, to, corners, o)) way.Set(corners, StopShort);
+                if (NavPath.Find(her.Position, to, corners, o))
+                {
+                    way.Set(corners, StopShort);
+                    // Her way shorter than where she stops short of its end (its end snapped onto the mesh near
+                    // her, you off it): she is there already. Done at once, it stopped her dead and asked again
+                    // every frame until the order ran out, 10 s.
+                    if (way.Done)
+                    {
+                        way.Clear();
+                        f.Halt(player.Feet);
+                        return true;
+                    }
+                }
                 else
                 {
                     // No path (off the mesh): the follower brings her.

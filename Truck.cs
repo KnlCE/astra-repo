@@ -121,10 +121,10 @@ namespace AstraRepo
             var feet = player.Feet;
             float apart = Flat(feet - her.Position);
             if (going == Going.Out) Idle();
-            // By you: in the truck, or outside its room (its step, its ramp, the floor at its door) with nothing
-            // between your chests; else only just at its door (TruckLaw.Beside). The ray only where it decides.
-            bool clear = !herIn && !walking && apart >= StopShort + 0.4f && apart < NearYou && ChestToChest(f, her.Position, feet);
-            if (TruckLaw.Beside(apart, walking, herIn, clear))
+            // By you: in the truck, or outside its room (its step, its ramp, the floor at its door) while she sees
+            // you, never through its wall (TruckLaw.Beside). The rays only where they decide.
+            bool sees = !herIn && apart < (walking ? StopShort + 0.3f : NearYou) && Sees(f, her.Position, feet);
+            if (TruckLaw.Beside(apart, walking, herIn, sees))
             {
                 if (going == Going.In && fromOutside)
                     Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({wayFrom}), {straightWalked:0.0} m straight");
@@ -224,11 +224,14 @@ namespace AstraRepo
                 plannedFor = feet;
                 return true;
             }
-            // Outside its room with a straight way to you from where she stands: straight in from there. By the
-            // door's point of the level's paths, behind her on its step, she walked back to it and round.
-            float apart = Flat(feet - her);
+            // Outside its room with a straight way to you from where she stands, and nothing between you all the
+            // way: straight in from there (TruckLaw.StraightFromHer). By the door's point of the level's paths,
+            // behind her on its step, she walked back to it and round.
             var near = ShortOf(her, feet);
-            if (TruckLaw.StraightFromHer(false, apart, apart <= TruckLaw.StraightIn && Straight(f, her, near, out _)))
+            float herY = her.y, yourY = feet.y;
+            if (TruckLaw.StraightFromHer(false, her.x, her.z, feet.x, feet.z,
+                    walks: (ax, az, bx, bz) => Straight(f, new Vector3(ax, herY, az), new Vector3(bx, herY, bz), out _),
+                    sees: (ax, az, bx, bz) => Sees(f, new Vector3(ax, herY, az), new Vector3(bx, yourY, bz))))
             {
                 if (going != Going.In)
                 {
@@ -507,14 +510,19 @@ namespace AstraRepo
             doneLeft = PuffDone;
         }
 
-        /// <summary>Nothing of the game's between her chest at <paramref name="her"/> and yours at
-        /// <paramref name="feet"/> (your own colliders are skipped).</summary>
-        static bool ChestToChest(FrameContext f, Vector3 her, Vector3 feet)
+        /// <summary>She at <paramref name="her"/> sees you at <paramref name="feet"/>: nothing of the game's
+        /// between you at her knee or at her chest, each to yours (your own colliders are skipped). A wall shuts
+        /// both; a cart only the knee, a screen overhead only the chest.</summary>
+        static bool Sees(FrameContext f, Vector3 her, Vector3 feet)
         {
-            var from = her + Vector3.up * SeeHeights[1];
-            var d = feet + Vector3.up * SeeHeights[1] - from;
-            float l = d.magnitude;
-            return l < 0.05f || !f.Raycast(from, d / l, l, out _);
+            foreach (float h in SeeHeights)
+            {
+                var from = her + Vector3.up * h;
+                var d = feet + Vector3.up * h - from;
+                float l = d.magnitude;
+                if (l < 0.05f || !f.Raycast(from, d / l, l, out _)) return true;
+            }
+            return false;
         }
 
         /// <summary>Where she stops walking up to <paramref name="to"/> from <paramref name="from"/>:
