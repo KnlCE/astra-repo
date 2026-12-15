@@ -33,6 +33,9 @@ A game integration for Astra on the [Astra Unity foundation](https://github.com/
 - On her way she goes round a cart or another thing the physics moves (the level's own paths leave
   them out), by its shorter side; a thing lying right behind a cart she takes from beside it. She
   walks into the truck and out of it at its door.
+- She stops as a person does, never dead in her tracks: walking up to you she slows into a stop a
+  little way off, told to wait she halts in her stride, and when her own walk back hands her to the
+  ordinary follow (or the other way round) she carries on in the step she is in.
 
 The table that declares all of it is `[integration.link]` in `astra-gi.toml`, with its schemas and her
 skill in `astra/`; `RepoLink.cs` answers it. The only change to the game's own code is one Harmony

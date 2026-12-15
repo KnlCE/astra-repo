@@ -14,6 +14,10 @@ namespace AstraRepo
     {
         /// <summary>Walking up to you, she stops this close, metres.</summary>
         const float ArriveDistance = 1.6f;
+        /// <summary>...her walk up to you ending this far from where she stands by you (along the way), so she
+        /// is all but stopped when she gets that close: aimed at your feet, she was still walking at 1.6 m/s there
+        /// and stopped dead.</summary>
+        const float StopShort = 1.4f;
         /// <summary>Her pace walking up to you, metres a second.</summary>
         const float WalkSpeed = 3f;
 
@@ -72,14 +76,15 @@ namespace AstraRepo
                 work.Step(f, player);
                 return;
             }
+            // Told to look or to stay while walking: she stops in her stride, as a person does (Halt).
             if (orders.Looking)
             {
-                f.Hold(orders.LookAt.Value);
+                f.Halt(orders.LookAt.Value);
                 return;
             }
             if (orders.Current == Orders.Mode.Stay)
             {
-                f.Hold(player.Feet);
+                f.Halt(player.Feet);
                 return;
             }
             // You in the truck, or she on her way out of it: no way on the level's mesh leads in or out (Truck).
@@ -121,7 +126,7 @@ namespace AstraRepo
             if (new Vector3(her.Position.x - to.x, 0, her.Position.z - to.z).magnitude < ArriveDistance)
             {
                 way.Clear();
-                f.Hold(player.Feet);
+                f.Halt(player.Feet);
                 return true;
             }
             if (!way.HasPath || way.Done || Time.time >= nextWay)
@@ -129,7 +134,7 @@ namespace AstraRepo
                 nextWay = Time.time + 0.75f;
                 var o = NavPath.Options.Default;
                 o.MaxLength = 120f;
-                if (NavPath.Find(her.Position, to, corners, o)) way.Set(corners);
+                if (NavPath.Find(her.Position, to, corners, o)) way.Set(corners, StopShort);
                 else
                 {
                     // No path (off the mesh): the follower brings her.

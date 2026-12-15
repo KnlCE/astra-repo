@@ -62,9 +62,7 @@ namespace AstraRepo
         // Her walk in began outside the truck's room: only such a walk is a way IN worth its line (where
         // its floor carries the level's mesh, a step after you inside it is planned the same way).
         bool fromOutside;
-        Vector3 lastHer;
         int lastFrame = -10;
-        float lastSpeed;
         string planWhy;
         float nextOutLook;
         float cantFor;
@@ -91,11 +89,8 @@ namespace AstraRepo
         {
             beside = false;
             var her = f.Her;
-            // How fast she went last frame (whoever walked her): she sets off into the truck at that pace.
             bool skipped = Time.frameCount != lastFrame + 1;
-            lastSpeed = skipped ? 0 : Flat(her.Position - lastHer) / Mathf.Max(f.DeltaTime, 1e-4f);
             lastFrame = Time.frameCount;
-            lastHer = her.Position;
             // Frames between were another's (her puff, a job, a look, a stay): her walk here is not taken up
             // where it stopped. She was elsewhere since, and the leg from there was never looked at: a job
             // that ended far off had her walk on straight to the old point at the door, through walls.
@@ -135,7 +130,8 @@ namespace AstraRepo
                 Idle();
                 cantFor = 0;
                 beside = true;
-                f.Hold(feet);
+                // Come in walking (the ordinary follow, her walk in): she stops in her stride, not dead.
+                f.Halt(feet);
                 return true;
             }
             if (apart > f.Follow.TeleportDistance)
@@ -146,7 +142,7 @@ namespace AstraRepo
             if (!Plan(f, herIn, feet, out string why))
             {
                 Cant(f, why);
-                f.Hold(feet);
+                f.Halt(feet);
                 return true;
             }
             if (!Walk(f, out bool there))
@@ -389,9 +385,10 @@ namespace AstraRepo
             var at = her.Position;
             if (!walking)
             {
-                // Setting off at the pace she already had (from the ordinary follow): no stop to start.
-                gait = Gait.Standing(her.Facing);
-                gait.Speed = Mathf.Min(lastSpeed, Pace);
+                // Setting off in the stride she already had (the ordinary follow's), the way she went: no stop to
+                // start.
+                gait = Gait.Moving(f);
+                gait.Speed = Mathf.Min(gait.Speed, Pace);
                 walking = true;
             }
             while (corner < way.Count - 1 && Passed(at, corner)) corner++;
