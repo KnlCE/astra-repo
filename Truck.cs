@@ -92,9 +92,19 @@ namespace AstraRepo
             beside = false;
             var her = f.Her;
             // How fast she went last frame (whoever walked her): she sets off into the truck at that pace.
-            lastSpeed = Time.frameCount == lastFrame + 1 ? Flat(her.Position - lastHer) / Mathf.Max(f.DeltaTime, 1e-4f) : 0;
+            bool skipped = Time.frameCount != lastFrame + 1;
+            lastSpeed = skipped ? 0 : Flat(her.Position - lastHer) / Mathf.Max(f.DeltaTime, 1e-4f);
             lastFrame = Time.frameCount;
             lastHer = her.Position;
+            // Frames between were another's (her puff, a job, a look, a stay): her walk here is not taken up
+            // where it stopped. She was elsewhere since, and the leg from there was never looked at: a job
+            // that ended far off had her walk on straight to the old point at the door, through walls.
+            if (skipped && (going != Going.None || walking || way.Count > 0))
+            {
+                Idle();
+                nextPlan = 0;
+                nextOutLook = 0;
+            }
             if (!RepoWorld.InLevel && !RepoWorld.InShop)
             {
                 Forget();
@@ -387,7 +397,10 @@ namespace AstraRepo
             while (corner < way.Count - 1 && Passed(at, corner)) corner++;
             var c = way[corner];
             bool last = corner == way.Count - 1;
-            var step = gait.Walk(at, c, Pace, f.DeltaTime, stopThere: last && going != Going.Out);
+            // A corner on the way at the gait's corner pace (at full pace she swung wide of it, into a door
+            // frame); the last one with a stop there, but on her way out (the follow takes her on).
+            var step = last ? gait.Walk(at, c, Pace, f.DeltaTime, stopThere: going != Going.Out)
+                : gait.Walk(at, c, way[corner + 1], Pace, f.DeltaTime);
             var p = at + step;
             if (!f.SupportBelow(new Vector3(p.x, at.y + StepUp, p.z), StepUp + StepDown, FootRadius, out var g, skipMovingBodies: true))
             {
