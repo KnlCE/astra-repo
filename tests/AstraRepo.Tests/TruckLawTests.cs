@@ -294,5 +294,61 @@ namespace AstraRepo.Tests
             Assert.Equal(1f, TruckLaw.BackOff(0, 1, 0, 1.5f, 0, 2, Stop));
             Assert.Equal(TruckLaw.StopShort, TruckLaw.StopAt(float.NaN));
         }
+
+        /// <summary>Her way in brought to an end where it first comes within <see cref="Stop"/> of
+        /// <paramref name="you"/> in the truck's room (<paramref name="inRoom"/>), as the truck does
+        /// (TruckLaw.FirstNear).</summary>
+        static List<P> EndWhereNear(List<P> way, P you, Func<P, bool> inRoom)
+        {
+            var xs = way.Select(p => p.X).ToList();
+            var zs = way.Select(p => p.Z).ToList();
+            if (!TruckLaw.FirstNear(xs, zs, you.X, you.Z, Stop, (i, s) => inRoom(way[i] + (way[i + 1] - way[i]) * s), out int leg, out float t))
+                return way;
+            var end = way[leg] + (way[leg + 1] - way[leg]) * t;
+            var cut = way.Take(leg + 1).ToList();
+            cut.Add(end);
+            return cut;
+        }
+
+        static float Nearest(List<P> way, P you)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i + 1 < way.Count; i++)
+                for (int k = 0; k <= 100; k++)
+                    best = Math.Min(best, (way[i] + (way[i + 1] - way[i]) * (k / 100f) - you).Length);
+            return best;
+        }
+
+        [Fact]
+        public void Walking_in_past_you_to_the_doors_point_her_way_ends_where_it_first_comes_near_you()
+        {
+            // The log: she came from the level's start (0, 0) by the truck's door (0, 10.5) to the door's point of
+            // the paths (0, 21.77); you stood 1.1 m beside that line and 2.2 m short of the point. The truck's room:
+            // x in [-2.38, 2.37], z in [10.03, 24.15].
+            static bool Room(P p) => p.X > -2.38f && p.X < 2.37f && p.Z > 10.03f && p.Z < 24.15f;
+            var you = new P(-1.12f, 19.58f);
+            var her = new P(0, 0);
+            var built = EndShortOf(new List<P> { her, new P(0, 10.5f), PathPoint, ShortOf(PathPoint, you) }, you);
+            // As it was: it ended Stop off you, but past you, and went by you in your personal space.
+            Assert.InRange((built[built.Count - 1] - you).Length, Stop - 0.01f, Stop + 0.01f);
+            Assert.True(built[built.Count - 1].Z > you.Z, $"the old way ended at {built[built.Count - 1]}");
+            Assert.True(Nearest(built, you) < Keep, $"the old way came {Nearest(built, you)} near you");
+            // Now: it ends where it first comes Stop near you, on her side of you, and never nearer.
+            var way = EndWhereNear(built, you, Room);
+            var end = way[way.Count - 1];
+            Say($"her way ends at {end}, {(end - you).Length:0.00} off you; nearest {Nearest(way, you):0.00}");
+            Assert.InRange((end - you).Length, Stop - 0.01f, Stop + 0.01f);
+            Assert.True(end.Z < you.Z && MathF.Abs(end.X) < 0.01f, $"ended at {end}");
+            Assert.True(Nearest(way, you) >= Stop - 0.01f, $"came {Nearest(way, you)} near you");
+            // By the truck's wall outside its room it does not count: a way along its outside, you a step in, is kept.
+            var along = new List<P> { new P(-3f, 15f), new P(-3f, 22f) };
+            Assert.Equal(2, EndWhereNear(along, new P(-1.8f, 18f), Room).Count);
+            Assert.Equal(new P(-3f, 22f).Z, EndWhereNear(along, new P(-1.8f, 18f), Room)[1].Z);
+            // A way that ends Stop off you already, or starts by you, or goes off: nothing changes.
+            var straight = new List<P> { new P(0, 12f), ShortOf(new P(0, 12f), new P(0, 18f)) };
+            Assert.Equal(straight.Count, EndWhereNear(straight, new P(0, 18f), Room).Count);
+            Assert.False(TruckLaw.FirstNear(new float[] { 0, 0 }, new float[] { 17f, 12f }, 0, 18f, Stop, null, out _, out _));
+            Assert.False(TruckLaw.FirstNear(new float[] { 0, 0 }, new float[] { 10f, 12f }, 0, 18f, Stop, null, out _, out _));
+        }
     }
 }

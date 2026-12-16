@@ -77,6 +77,40 @@ namespace AstraRepo
         }
 
         /// <summary>
+        /// Where her way in to you (at <paramref name="px"/>, <paramref name="pz"/>; its points
+        /// <paramref name="xs"/>, <paramref name="zs"/>) first comes within <paramref name="stopAt"/> of you from
+        /// further off, where that counts (<paramref name="counts"/>: in the truck's room; by its wall outside she
+        /// does not stop by you): the leg <paramref name="leg"/> (from point leg to leg + 1) and the share
+        /// <paramref name="t"/> along it. False when it never does. Why: you stood 1.1 m beside her line to the
+        /// door's point of the level's paths, 2.2 m short of it; her way went on past you to that point and back to
+        /// where she stops short of you, she came by you at her full pace and was halted 0.45 m into your
+        /// personal space.
+        /// </summary>
+        internal static bool FirstNear(System.Collections.Generic.IReadOnlyList<float> xs, System.Collections.Generic.IReadOnlyList<float> zs,
+            float px, float pz, float stopAt, Func<int, float, bool> counts, out int leg, out float t)
+        {
+            leg = -1;
+            t = 0;
+            float r2 = stopAt * stopAt;
+            int n = Math.Min(xs.Count, zs.Count);
+            for (int i = 0; i + 1 < n; i++)
+            {
+                float ax = xs[i] - px, az = zs[i] - pz, dx = xs[i + 1] - xs[i], dz = zs[i + 1] - zs[i];
+                float aa = ax * ax + az * az, dd = dx * dx + dz * dz;
+                // A leg from within (where she was by you, or where her way already stops) is no coming near.
+                if (!(aa > r2) || !(dd > 1e-8f)) continue;
+                float ad = ax * dx + az * dz, disc = ad * ad - dd * (aa - r2);
+                if (!(disc >= 0)) continue;
+                float s = (-ad - (float)Math.Sqrt(disc)) / dd;
+                if (!(s >= 0 && s <= 1) || (counts != null && !counts(i, s))) continue;
+                leg = i;
+                t = s;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Her way in to you (at <paramref name="yx"/>, <paramref name="yz"/>) starts where she stands (at
         /// <paramref name="hx"/>, <paramref name="hz"/>): in the truck's room; or outside it within
         /// <see cref="StraightIn"/> when she <paramref name="walks"/> to where she stops short of you and

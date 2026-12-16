@@ -51,6 +51,7 @@ namespace AstraRepo
         readonly List<Vector3> way = new List<Vector3>();
         readonly List<Vector3> corners = new List<Vector3>();
         int corner, straightFrom;
+        readonly List<float> planX = new List<float>(), planZ = new List<float>();
         Vector3 wayEntry;
         // Where her way in began, for its line: the door's point of the level's paths, or where she stood.
         string wayFrom;
@@ -267,6 +268,8 @@ namespace AstraRepo
             if (Flat(stopIn - at) > 0.05f) way.Add(stopIn);
             // The door's point itself may be in your personal space (by you on its step): her way ends before it.
             EndShortOf(feet);
+            // You beside her line to the door's point, short of it: her way ends where it first comes near you.
+            EndWhereNear(feet);
             wayEntry = at;
             wayFrom = entrySource;
             plannedFor = feet;
@@ -536,6 +539,26 @@ namespace AstraRepo
             float d = Flat(to - from);
             if (d <= stopAt) return from;
             return Vector3.Lerp(from, to, (d - stopAt) / d);
+        }
+
+        /// <summary>Her way ended where it first comes within <see cref="stopAt"/> of you in the truck's room
+        /// (<see cref="TruckLaw.FirstNear"/>): not past you to the door's point and back, at her full pace by you.</summary>
+        void EndWhereNear(Vector3 feet)
+        {
+            if (way.Count < 2) return;
+            planX.Clear();
+            planZ.Clear();
+            foreach (var p in way)
+            {
+                planX.Add(p.x);
+                planZ.Add(p.z);
+            }
+            if (!TruckLaw.FirstNear(planX, planZ, feet.x, feet.z, stopAt,
+                    (i, s) => InVolume(Vector3.Lerp(way[i], way[i + 1], s)), out int leg, out float t)) return;
+            var end = Vector3.Lerp(way[leg], way[leg + 1], t);
+            way.RemoveRange(leg + 1, way.Count - leg - 1);
+            way.Add(end);
+            straightFrom = Mathf.Min(straightFrom, way.Count - 1);
         }
 
         /// <summary>Her way's end brought back along it out of where she stops short of you
