@@ -12,12 +12,12 @@ namespace AstraRepo
     /// </summary>
     sealed class RepoBrain : IBrain
     {
-        /// <summary>Walking up to you, she stops this close, metres.</summary>
-        const float ArriveDistance = 1.6f;
-        /// <summary>...her walk up to you ending this far from where she stands by you (along the way), so she
-        /// is all but stopped when she gets that close: aimed at your feet, she was still walking at 1.6 m/s there
-        /// and stopped dead.</summary>
-        const float StopShort = 1.4f;
+        /// <summary>Walking up to you, she is there this much farther off than where her walk stops, metres...</summary>
+        const float ArriveSlack = 0.2f;
+        // ...which is short of your feet by her personal space and a little (TruckLaw.StopAt), along the way, so
+        // she is all but stopped when she gets that close: aimed at your feet, she was still walking at 1.6 m/s
+        // there and stopped dead; ended 1.4 short, inside her personal space, she was halted at its edge still
+        // walking.
         /// <summary>Her pace walking up to you, metres a second.</summary>
         const float WalkSpeed = 3f;
 
@@ -123,7 +123,8 @@ namespace AstraRepo
         {
             var her = f.Her;
             var to = Job.StandFor(player.Feet);
-            if (new Vector3(her.Position.x - to.x, 0, her.Position.z - to.z).magnitude < ArriveDistance)
+            float stopAt = TruckLaw.StopAt(f.Follow.KeepDistance);
+            if (new Vector3(her.Position.x - to.x, 0, her.Position.z - to.z).magnitude < stopAt + ArriveSlack)
             {
                 way.Clear();
                 f.Halt(player.Feet);
@@ -136,7 +137,7 @@ namespace AstraRepo
                 o.MaxLength = 120f;
                 if (NavPath.Find(her.Position, to, corners, o))
                 {
-                    way.Set(corners, StopShort);
+                    way.Set(corners, stopAt);
                     // Her way shorter than where she stops short of its end (its end snapped onto the mesh near
                     // her, you off it): she is there already. Done at once, it stopped her dead and asked again
                     // every frame until the order ran out, 10 s.

@@ -27,8 +27,9 @@ namespace AstraRepo
         const float Sample = 0.25f;
         /// <summary>The heights (knee, chest) at which nothing of the game's may be on a straight way.</summary>
         static readonly float[] SeeHeights = { 0.5f, 1.1f };
-        /// <summary>By you, and how short of you she stops walking up, metres (<see cref="TruckLaw"/>).</summary>
-        const float NearYou = TruckLaw.NearYou, StopShort = TruckLaw.StopShort;
+        /// <summary>How short of you she stops walking up, metres: outside her personal space
+        /// (<see cref="TruckLaw.StopAt"/>), taken every frame.</summary>
+        float stopAt = TruckLaw.StopShort;
         /// <summary>Unable to get in to you this long, she is put by you in the truck, seconds.</summary>
         const float GiveUpAfter = 3f;
         /// <summary>Her puff: vanishing, then until it is let go (the foundation's own timing).</summary>
@@ -89,6 +90,7 @@ namespace AstraRepo
         {
             beside = false;
             var her = f.Her;
+            stopAt = TruckLaw.StopAt(f.Follow.KeepDistance);
             bool skipped = Time.frameCount != lastFrame + 1;
             lastFrame = Time.frameCount;
             // Frames between were another's (her puff, a job, a look, a stay): her walk here is not taken up
@@ -123,8 +125,8 @@ namespace AstraRepo
             if (going == Going.Out) Idle();
             // By you: in the truck, or outside its room (its step, its ramp, the floor at its door) while she sees
             // you, never through its wall (TruckLaw.Beside). The rays only where they decide.
-            bool sees = !herIn && apart < (walking ? StopShort + 0.3f : NearYou) && Sees(f, her.Position, feet);
-            if (TruckLaw.Beside(apart, walking, herIn, sees))
+            bool sees = !herIn && apart < TruckLaw.Within(walking, stopAt) && Sees(f, her.Position, feet);
+            if (TruckLaw.Beside(apart, walking, herIn, sees, stopAt))
             {
                 if (going == Going.In && fromOutside)
                     Plugin.Log?.LogInfo($"truck: in by {wayEntry} ({wayFrom}), {straightWalked:0.0} m straight");
@@ -229,7 +231,7 @@ namespace AstraRepo
             // behind her on its step, she walked back to it and round.
             var near = ShortOf(her, feet);
             float herY = her.y, yourY = feet.y;
-            if (TruckLaw.StraightFromHer(false, her.x, her.z, feet.x, feet.z,
+            if (TruckLaw.StraightFromHer(false, her.x, her.z, feet.x, feet.z, stopAt,
                     walks: (ax, az, bx, bz) => Straight(f, new Vector3(ax, herY, az), new Vector3(bx, herY, bz), out _),
                     sees: (ax, az, bx, bz) => Sees(f, new Vector3(ax, herY, az), new Vector3(bx, yourY, bz))))
             {
@@ -263,6 +265,8 @@ namespace AstraRepo
             straightFrom = way.Count - 1;
             var stopIn = ShortOf(at, feet);
             if (Flat(stopIn - at) > 0.05f) way.Add(stopIn);
+            // The door's point itself may be in your personal space (by you on its step): her way ends before it.
+            EndShortOf(feet);
             wayEntry = at;
             wayFrom = entrySource;
             plannedFor = feet;
@@ -279,7 +283,7 @@ namespace AstraRepo
         }
 
         /// <summary>A way in to <paramref name="feet"/>: a point of the level's mesh she walks straight in
-        /// from, to <see cref="StopShort"/> of you. The one found last in this level first, then the game's
+        /// from, to where she stops short of you. The one found last in this level first, then the game's
         /// own point of its paths at the truck, then the nearest point of the mesh round you.</summary>
         bool Entry(FrameContext f, Vector3 feet, out Vector3 at, out string why)
         {
@@ -526,12 +530,32 @@ namespace AstraRepo
         }
 
         /// <summary>Where she stops walking up to <paramref name="to"/> from <paramref name="from"/>:
-        /// <see cref="StopShort"/> short of it, or <paramref name="from"/> when nearer than that.</summary>
-        static Vector3 ShortOf(Vector3 from, Vector3 to)
+        /// <see cref="stopAt"/> short of it, or <paramref name="from"/> when nearer than that.</summary>
+        Vector3 ShortOf(Vector3 from, Vector3 to)
         {
             float d = Flat(to - from);
-            if (d <= StopShort) return from;
-            return Vector3.Lerp(from, to, (d - StopShort) / d);
+            if (d <= stopAt) return from;
+            return Vector3.Lerp(from, to, (d - stopAt) / d);
+        }
+
+        /// <summary>Her way's end brought back along it out of where she stops short of you
+        /// (<see cref="TruckLaw.BackOff"/>).</summary>
+        void EndShortOf(Vector3 feet)
+        {
+            while (way.Count > 1)
+            {
+                var a = way[way.Count - 2];
+                var b = way[way.Count - 1];
+                float s = TruckLaw.BackOff(a.x, a.z, b.x, b.z, feet.x, feet.z, stopAt);
+                if (s <= 0) return;
+                if (s >= 1)
+                {
+                    way.RemoveAt(way.Count - 1);
+                    continue;
+                }
+                way[way.Count - 1] = Vector3.Lerp(b, a, s);
+                return;
+            }
         }
 
         void Begin(Going g)

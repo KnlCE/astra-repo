@@ -14,8 +14,16 @@ namespace AstraRepo
     {
         /// <summary>In the truck within this of you, she stands by you, metres.</summary>
         internal const float NearYou = 2.2f;
-        /// <summary>Walking up to you, she stops this short of your feet, metres.</summary>
+        /// <summary>Walking up to you, she stops at least this short of your feet, metres...</summary>
         internal const float StopShort = 1.4f;
+        /// <summary>...and this far outside her personal space (the foundation's KeepDistance, 1.6 unless set). A
+        /// walk in that ended 1.4 short of you ended inside it: halted at its edge still walking, she was stopped
+        /// dead there.</summary>
+        internal const float Clear = 0.2f;
+
+        /// <summary>How far short of your feet her walk up to you stops, metres: her personal space
+        /// <paramref name="keep"/> and <see cref="Clear"/>, <see cref="StopShort"/> at least.</summary>
+        internal static float StopAt(float keep) => Math.Max(StopShort, (float.IsNaN(keep) ? 0 : keep) + Clear);
         /// <summary>Outside the truck's room, she walks in to you straight from where she stands within this,
         /// metres; further, by the level's paths to its door.</summary>
         internal const float StraightIn = 6f;
@@ -26,26 +34,46 @@ namespace AstraRepo
 
         /// <summary>
         /// She is by you, <paramref name="apart"/> metres off: within <see cref="NearYou"/> (walking up, a little
-        /// more than <see cref="StopShort"/>), in the truck's room, or outside it when she sees you
-        /// (<paramref name="seesYou"/>: nothing between you at her knee or at her chest). Not through its wall:
-        /// a step inside it, you had her stand by you outside it.
+        /// more than <paramref name="stopAt"/>, where her walk up stops: <see cref="StopAt"/>), in the truck's
+        /// room, or outside it when she sees you (<paramref name="seesYou"/>: nothing between you at her knee or
+        /// at her chest). Not through its wall: a step inside it, you had her stand by you outside it.
         /// </summary>
-        internal static bool Beside(float apart, bool walking, bool herIn, bool seesYou)
-        {
-            float near = walking ? StopShort + 0.3f : NearYou;
-            return apart < near && (herIn || seesYou);
-        }
+        internal static bool Beside(float apart, bool walking, bool herIn, bool seesYou, float stopAt) =>
+            apart < Within(walking, stopAt) && (herIn || seesYou);
+
+        /// <summary>Within this of you she is by you (<see cref="Beside"/>), metres.</summary>
+        internal static float Within(bool walking, float stopAt) => walking ? stopAt + 0.3f : Math.Max(NearYou, stopAt + 0.4f);
 
         /// <summary>Where she stops walking up to (<paramref name="tx"/>, <paramref name="tz"/>) from
-        /// (<paramref name="fx"/>, <paramref name="fz"/>): <see cref="StopShort"/> short of it, or where she is
+        /// (<paramref name="fx"/>, <paramref name="fz"/>): <paramref name="stopAt"/> short of it, or where she is
         /// when nearer than that.</summary>
-        internal static void ShortOf(float fx, float fz, float tx, float tz, out float sx, out float sz)
+        internal static void ShortOf(float fx, float fz, float tx, float tz, float stopAt, out float sx, out float sz)
         {
             float dx = tx - fx, dz = tz - fz;
             float d = (float)Math.Sqrt(dx * dx + dz * dz);
-            float k = d <= StopShort ? 0 : (d - StopShort) / d;
+            float k = d <= stopAt ? 0 : (d - stopAt) / d;
             sx = fx + dx * k;
             sz = fz + dz * k;
+        }
+
+        /// <summary>
+        /// The end of a way in to you (at <paramref name="px"/>, <paramref name="pz"/>) brought back out of where
+        /// she stops short of you: along its last leg from (<paramref name="bx"/>, <paramref name="bz"/>) back
+        /// toward (<paramref name="ax"/>, <paramref name="az"/>), the share of the leg to the point
+        /// <paramref name="stopAt"/> off you — 0 when its end is that far already, 1 when the whole leg is nearer
+        /// (it goes, and the leg before it is looked at). Why: by the door's point of the level's paths, a point
+        /// 0.3 from you on its step, her way in ended at that point, in your personal space.
+        /// </summary>
+        internal static float BackOff(float ax, float az, float bx, float bz, float px, float pz, float stopAt)
+        {
+            float wx = bx - px, wz = bz - pz, dx = ax - bx, dz = az - bz;
+            float r2 = stopAt * stopAt, ww = wx * wx + wz * wz;
+            if (!(ww < r2)) return 0;
+            if ((ax - px) * (ax - px) + (az - pz) * (az - pz) < r2) return 1;
+            float dd = dx * dx + dz * dz, wd = wx * dx + wz * dz;
+            if (dd < 1e-8f) return 1;
+            float s = (-wd + (float)Math.Sqrt(Math.Max(0, wd * wd - dd * (ww - r2)))) / dd;
+            return Math.Max(0, Math.Min(1, s));
         }
 
         /// <summary>
@@ -57,12 +85,12 @@ namespace AstraRepo
         /// her, and she walked back to it; and a line looked at only as far as where she stops left her outside
         /// its wall, you a step inside it.
         /// </summary>
-        internal static bool StraightFromHer(bool herIn, float hx, float hz, float yx, float yz, Line walks, Line sees)
+        internal static bool StraightFromHer(bool herIn, float hx, float hz, float yx, float yz, float stopAt, Line walks, Line sees)
         {
             if (herIn) return true;
             float dx = yx - hx, dz = yz - hz;
             if (!(Math.Sqrt(dx * dx + dz * dz) <= StraightIn)) return false;
-            ShortOf(hx, hz, yx, yz, out float sx, out float sz);
+            ShortOf(hx, hz, yx, yz, stopAt, out float sx, out float sz);
             return sees(hx, hz, yx, yz) && walks(hx, hz, sx, sz);
         }
     }
