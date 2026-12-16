@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../TruckLaw.cs" Link="TruckLaw.cs" />
+    <Compile Include="../../CatchUpLaw.cs" Link="CatchUpLaw.cs" />
   </ItemGroup>
 </Project>

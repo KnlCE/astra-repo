@@ -18,8 +18,14 @@ namespace AstraRepo
         // she is all but stopped when she gets that close: aimed at your feet, she was still walking at 1.6 m/s
         // there and stopped dead; ended 1.4 short, inside her personal space, she was halted at its edge still
         // walking.
-        /// <summary>Her pace walking up to you, metres a second.</summary>
+        /// <summary>Her pace walking up to you when told to come, metres a second (walking back to you on her
+        /// own, <see cref="CatchUpLaw"/>).</summary>
         const float WalkSpeed = 3f;
+        /// <summary>Your pace as she paces you: eased over this long, seconds (the follower's).</summary>
+        const float PaceTau = 0.35f;
+        Vector3 lastFeet;
+        bool haveFeet;
+        float yourPace;
 
         readonly Orders orders;
         readonly Work work;
@@ -46,6 +52,7 @@ namespace AstraRepo
         {
             orders.Check(RepoPlayer.Local);
             var was = f.Her.Position;
+            Pace(f);
             Decide(f);
             f.Params.Set("pushing_cart", work.PushingCart).Set("carrying", work.Carrying);
             var her = f.Her;
@@ -55,6 +62,28 @@ namespace AstraRepo
             orders.HerPosition = her.Position;
             if (f.Player is PlayerInfo p && p.Height > 0) orders.HerHeight = p.Height * heightShare;
             if (her.Placed && RepoWorld.InLevel) Valuables.Look(orders.HerEyes);
+        }
+
+        /// <summary>Your pace this frame, eased as the follower eases it; a jump of yours (a teleport, a
+        /// respawn) is no pace.</summary>
+        void Pace(FrameContext f)
+        {
+            if (!(f.Player is PlayerInfo p))
+            {
+                haveFeet = false;
+                yourPace = 0;
+                return;
+            }
+            float dt = f.DeltaTime;
+            if (haveFeet && dt > 0)
+            {
+                var d = p.Feet - lastFeet;
+                d.y = 0;
+                float v = d.magnitude / dt;
+                if (v < 15f) yourPace += (v - yourPace) * (1 - Mathf.Exp(-dt / PaceTau));
+            }
+            lastFeet = p.Feet;
+            haveFeet = true;
         }
 
         void Decide(FrameContext f)
@@ -97,7 +126,7 @@ namespace AstraRepo
             }
             if (orders.Current == Orders.Mode.Come)
             {
-                if (orders.ComeExpired || WalkUp(f, player)) orders.Arrived();
+                if (orders.ComeExpired || WalkUp(f, player, WalkSpeed)) orders.Arrived();
                 return;
             }
             // Far from you (after a job, left by a cart): she walks back along the level's paths, rather
@@ -112,14 +141,15 @@ namespace AstraRepo
             if (catchingUp && apart < CatchUpAt) catchingUp = false;
             if (catchingUp || apart > farAt)
             {
-                catchingUp = !WalkUp(f, player);
+                catchingUp = !WalkUp(f, player, CatchUpLaw.Pace(yourPace, apart, TruckLaw.StopAt(f.Follow.KeepDistance)));
                 return;
             }
             f.Default.Step(f);
         }
 
-        /// <summary>One frame of walking up to you along the level's paths; true once she is beside you.</summary>
-        bool WalkUp(FrameContext f, PlayerInfo player)
+        /// <summary>One frame of walking up to you along the level's paths at <paramref name="pace"/> (her gait
+        /// runs her no faster than her run); true once she is beside you.</summary>
+        bool WalkUp(FrameContext f, PlayerInfo player, float pace)
         {
             var her = f.Her;
             var to = Job.StandFor(player.Feet);
@@ -155,7 +185,7 @@ namespace AstraRepo
                     return false;
                 }
             }
-            way.Step(f, WalkSpeed);
+            way.Step(f, pace);
             return false;
         }
     }
